@@ -136,13 +136,13 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                             child: SearchableDropdownButtonFormField<String>(
                               initialValue: _sortMode,
                               decoration: const InputDecoration(
-                                labelText: 'Konten sortieren',
+                                labelText: 'Reihenfolge',
                                 prefixIcon: Icon(Icons.sort_rounded),
                               ),
                               items: const [
                                 DropdownMenuItem(
                                   value: 'custom',
-                                  child: Text('Eigene Reihenfolge'),
+                                  child: Text('Eigene'),
                                 ),
                                 DropdownMenuItem(
                                   value: 'value-desc',
@@ -154,7 +154,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                                 ),
                                 DropdownMenuItem(
                                   value: 'name',
-                                  child: Text('Name A–Z'),
+                                  child: Text('Alphabetisch'),
                                 ),
                               ],
                               onChanged: (value) =>
