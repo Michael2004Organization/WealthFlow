@@ -244,7 +244,7 @@ void main() {
 
     await tester.tap(find.text('Anlage').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Weiter'));
+    await tester.tap(find.text('Wertpapier'));
     await tester.pumpAndSettle();
 
     expect(find.text('Position anlegen'), findsOneWidget);

@@ -10,6 +10,7 @@ import 'package:wealthflow_core/database/app_database.dart';
 import 'package:wealthflow_core/finance/account_balance_math.dart';
 import 'package:wealthflow_core/finance/amount_input.dart';
 import 'package:wealthflow_core/finance/currencies.dart';
+import 'package:wealthflow_core/finance/dividend_math.dart' show roundCents;
 import 'package:wealthflow_core/finance/currency_conversion.dart';
 import 'package:wealthflow_core/finance/exchange_rate_defaults.dart';
 import 'package:wealthflow_core/finance/withholding_tax_defaults.dart';
