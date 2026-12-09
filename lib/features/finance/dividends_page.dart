@@ -199,108 +199,138 @@ class _DividendsPageState extends ConsumerState<DividendsPage> {
                             ],
                           ),
                         ),
-                        FilterChip(
-                          avatar: const Icon(Icons.bolt_rounded, size: 18),
-                          label: const Text('Automatisch buchen'),
-                          tooltip:
-                              'Dividenden mit bekanntem Zahltag ohne '
-                              'Nachfrage als Buchung übernehmen',
-                          selected:
-                              ref.watch(dividendAutoBookProvider).valueOrNull ??
-                              false,
-                          onSelected: (value) =>
-                              setDividendAutoBook(ref, value),
-                        ),
-                        SizedBox(
-                          width: 290,
-                          child: SearchableDropdownButtonFormField<String>(
-                            key: ValueKey(selectedAccountId),
-                            initialValue: selectedAccountId,
-                            isExpanded: true,
-                            decoration: const InputDecoration(
-                              labelText: 'Portfolio-Konto',
-                              prefixIcon: Icon(Icons.account_balance_rounded),
+                        // Phones get one row with the year; the rest folds away.
+                        _FilterOptions(
+                          summary: [
+                            selectedAccountId == _allDividendAccounts
+                                ? 'Alle Konten'
+                                : portfolioAccounts
+                                          .where(
+                                            (a) => a.id == selectedAccountId,
+                                          )
+                                          .firstOrNull
+                                          ?.label ??
+                                      'Konto',
+                            selectedId == _allDividendInvestments
+                                ? 'alle Aktien'
+                                : dividendItems
+                                          .where((i) => i.id == selectedId)
+                                          .firstOrNull
+                                          ?.name ??
+                                      'eine Aktie',
+                          ].join(' · '),
+                          children: [
+                            FilterChip(
+                              avatar: const Icon(Icons.bolt_rounded, size: 18),
+                              label: const Text('Automatisch buchen'),
+                              tooltip:
+                                  'Dividenden mit bekanntem Zahltag ohne '
+                                  'Nachfrage als Buchung übernehmen',
+                              selected:
+                                  ref
+                                      .watch(dividendAutoBookProvider)
+                                      .valueOrNull ??
+                                  false,
+                              onSelected: (value) =>
+                                  setDividendAutoBook(ref, value),
                             ),
-                            items: [
-                              const DropdownMenuItem(
-                                value: _allDividendAccounts,
-                                child: Text('Alle Portfolio-Konten'),
-                              ),
-                              ...portfolioAccounts.map(
-                                (account) => DropdownMenuItem(
-                                  value: account.id,
-                                  child: Text(
-                                    '${account.label} · ${account.currency}',
-                                    overflow: TextOverflow.ellipsis,
+                            SizedBox(
+                              width: 290,
+                              child: SearchableDropdownButtonFormField<String>(
+                                key: ValueKey(selectedAccountId),
+                                initialValue: selectedAccountId,
+                                isExpanded: true,
+                                decoration: const InputDecoration(
+                                  labelText: 'Portfolio-Konto',
+                                  prefixIcon: Icon(
+                                    Icons.account_balance_rounded,
                                   ),
                                 ),
-                              ),
-                            ],
-                            onChanged: (value) => setState(() {
-                              _selectedAccountId =
-                                  value ?? _allDividendAccounts;
-                              ref
-                                      .read(
-                                        _dividendInvestmentFilterProvider
-                                            .notifier,
-                                      )
-                                      .state =
-                                  _allDividendInvestments;
-                            }),
-                          ),
-                        ),
-                        if (dividendItems.isNotEmpty)
-                          SizedBox(
-                            width: 290,
-                            child: SearchableDropdownButtonFormField<String>(
-                              key: ValueKey(selectedId),
-                              initialValue: selectedId,
-                              isExpanded: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Aktienansicht',
-                                prefixIcon: Icon(Icons.filter_alt_rounded),
-                              ),
-                              items: [
-                                const DropdownMenuItem(
-                                  value: _allDividendInvestments,
-                                  child: Text('Alle Aktien'),
-                                ),
-                                ...dividendItems.map(
-                                  (item) => DropdownMenuItem(
-                                    value: item.id,
-                                    child: Text(
-                                      item.name,
-                                      overflow: TextOverflow.ellipsis,
+                                items: [
+                                  const DropdownMenuItem(
+                                    value: _allDividendAccounts,
+                                    child: Text('Alle Portfolio-Konten'),
+                                  ),
+                                  ...portfolioAccounts.map(
+                                    (account) => DropdownMenuItem(
+                                      value: account.id,
+                                      child: Text(
+                                        '${account.label} · ${account.currency}',
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ],
-                              onChanged: (value) =>
+                                ],
+                                onChanged: (value) => setState(() {
+                                  _selectedAccountId =
+                                      value ?? _allDividendAccounts;
                                   ref
                                           .read(
                                             _dividendInvestmentFilterProvider
                                                 .notifier,
                                           )
                                           .state =
-                                      value,
+                                      _allDividendInvestments;
+                                }),
+                              ),
                             ),
-                          ),
-                        if (_selectedYear == current.year)
-                          FilterChip(
-                            selected: _projectTaxToYearEnd,
-                            avatar: const Icon(Icons.event_available_rounded),
-                            label: Text(
-                              _projectTaxToYearEnd
-                                  ? 'Freistellung: Jahresende'
-                                  : 'Freistellung: heute',
+                            if (dividendItems.isNotEmpty)
+                              SizedBox(
+                                width: 290,
+                                child: SearchableDropdownButtonFormField<String>(
+                                  key: ValueKey(selectedId),
+                                  initialValue: selectedId,
+                                  isExpanded: true,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Aktienansicht',
+                                    prefixIcon: Icon(Icons.filter_alt_rounded),
+                                  ),
+                                  items: [
+                                    const DropdownMenuItem(
+                                      value: _allDividendInvestments,
+                                      child: Text('Alle Aktien'),
+                                    ),
+                                    ...dividendItems.map(
+                                      (item) => DropdownMenuItem(
+                                        value: item.id,
+                                        child: Text(
+                                          item.name,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  onChanged: (value) =>
+                                      ref
+                                              .read(
+                                                _dividendInvestmentFilterProvider
+                                                    .notifier,
+                                              )
+                                              .state =
+                                          value,
+                                ),
+                              ),
+                            if (_selectedYear == current.year)
+                              FilterChip(
+                                selected: _projectTaxToYearEnd,
+                                avatar: const Icon(
+                                  Icons.event_available_rounded,
+                                ),
+                                label: Text(
+                                  _projectTaxToYearEnd
+                                      ? 'Freistellung: Jahresende'
+                                      : 'Freistellung: heute',
+                                ),
+                                onSelected: (value) => setState(
+                                  () => _projectTaxToYearEnd = value,
+                                ),
+                              ),
+                            FilledButton.icon(
+                              onPressed: () => openFinance(ref, 1),
+                              icon: const Icon(Icons.edit_rounded),
+                              label: const Text('Positionen verwalten'),
                             ),
-                            onSelected: (value) =>
-                                setState(() => _projectTaxToYearEnd = value),
-                          ),
-                        FilledButton.icon(
-                          onPressed: () => openFinance(ref, 1),
-                          icon: const Icon(Icons.edit_rounded),
-                          label: const Text('Positionen verwalten'),
+                          ],
                         ),
                       ],
                     ),
@@ -1093,6 +1123,40 @@ class _DividendHero extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Filters and options of the dividends page. On phones they fold into one
+/// line with a summary, so the figures come first.
+class _FilterOptions extends StatelessWidget {
+  const _FilterOptions({required this.summary, required this.children});
+
+  final String summary;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final options = Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: children,
+    );
+    if (MediaQuery.sizeOf(context).width >= 600) return options;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          leading: const Icon(Icons.tune_rounded),
+          title: const Text('Filter & Optionen'),
+          subtitle: Text(summary, maxLines: 1, overflow: TextOverflow.ellipsis),
+          childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          expandedAlignment: Alignment.centerLeft,
+          children: [options],
         ),
       ),
     );
