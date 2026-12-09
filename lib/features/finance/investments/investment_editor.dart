@@ -1,77 +1,62 @@
 part of '../investments_page.dart';
 
+/// "Anlage": one tap on what to add opens its editor directly.
 Future<void> _showAddPortfolioItem(
   BuildContext context,
   WidgetRef ref, {
   required String accountId,
 }) async {
-  var kind = 'position';
+  Widget choice(
+    BuildContext dialogContext, {
+    required String value,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+  }) => Card(
+    margin: const EdgeInsets.only(bottom: 10),
+    child: ListTile(
+      leading: Icon(icon),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+      subtitle: Text(subtitle),
+      trailing: const Icon(Icons.chevron_right_rounded),
+      onTap: () => Navigator.pop(dialogContext, value),
+    ),
+  );
   final selected = await showDialog<String>(
     context: context,
-    builder: (dialogContext) => StatefulBuilder(
-      builder: (context, setDialogState) => AlertDialog(
-        title: const Text('Anlage hinzufügen'),
-        content: SizedBox(
-          width: 520,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Was möchtest du hinzufügen?'),
+      content: SizedBox(
+        width: 520,
+        child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(
-                    value: 'position',
-                    icon: Icon(Icons.candlestick_chart_rounded),
-                    label: Text('Position'),
-                  ),
-                  ButtonSegment(
-                    value: 'physical',
-                    icon: Icon(Icons.diamond_outlined),
-                    label: Text('Wertgegenstand'),
-                  ),
-                ],
-                selected: {kind},
-                onSelectionChanged: (value) =>
-                    setDialogState(() => kind = value.single),
+              choice(
+                dialogContext,
+                value: 'position',
+                icon: Icons.candlestick_chart_rounded,
+                title: 'Wertpapier',
+                subtitle: 'Aktie, ETF, Fonds, Anleihe, Krypto oder Derivat',
               ),
-              const SizedBox(height: 18),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 180),
-                child: ListTile(
-                  key: ValueKey(kind),
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    kind == 'position'
-                        ? Icons.account_balance_wallet_outlined
-                        : Icons.inventory_2_outlined,
-                  ),
-                  title: Text(
-                    kind == 'position'
-                        ? 'Wertpapier oder Derivat'
-                        : 'Physischer Wertgegenstand',
-                  ),
-                  subtitle: Text(
-                    kind == 'position'
-                        ? 'Aktien, Anleihen sowie Knock-Outs, Optionsscheine und Faktorprodukte.'
-                        : 'Zum Beispiel Edelmetalle, Sammlerstücke oder andere Sachwerte.',
-                  ),
-                ),
+              choice(
+                dialogContext,
+                value: 'physical',
+                icon: Icons.diamond_outlined,
+                title: 'Wertgegenstand',
+                subtitle: 'Edelmetall, Sammlerstück oder anderer Sachwert',
               ),
             ],
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Abbrechen'),
-          ),
-          FilledButton.icon(
-            onPressed: () => Navigator.pop(dialogContext, kind),
-            icon: const Icon(Icons.arrow_forward_rounded),
-            label: const Text('Weiter'),
-          ),
-        ],
       ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('Abbrechen'),
+        ),
+      ],
     ),
   );
   if (selected == null || !context.mounted) return;
@@ -352,19 +337,19 @@ class _InvestmentEditorState extends State<_InvestmentEditor> {
   late final _country = TextEditingController(text: widget.investment?.country);
   late final _sector = TextEditingController(text: widget.investment?.sector);
   late final _purchasePrice = TextEditingController(
-    text: widget.investment?.purchasePrice.toString(),
+    text: _decimal(widget.investment?.purchasePrice),
   );
   late final _quantity = TextEditingController(
-    text: widget.investment?.quantity.toString(),
+    text: _decimal(widget.investment?.quantity),
   );
   late final _fees = TextEditingController(
-    text: widget.investment?.fees.toString() ?? widget.defaultFee.toString(),
+    text: formatAmountInput(widget.investment?.fees ?? widget.defaultFee),
   );
   late final _currentPrice = TextEditingController(
-    text: widget.investment?.currentPrice.toString(),
+    text: _decimal(widget.investment?.currentPrice),
   );
   late final _dividend = TextEditingController(
-    text: widget.investment?.annualDividend.toString() ?? '0',
+    text: _decimal(widget.investment?.annualDividend) ?? '0',
   );
   late final _dividendCurrency = TextEditingController(
     text:
@@ -513,15 +498,15 @@ class _InvestmentEditorState extends State<_InvestmentEditor> {
                     initialValue: _selectedStockId ?? _newMasterValue,
                     isExpanded: true,
                     decoration: const InputDecoration(
-                      labelText: 'Stammdaten *',
+                      labelText: 'Wertpapier',
                       prefixIcon: Icon(Icons.search_rounded),
                       helperText:
-                          'Vorhandenes Instrument wählen oder neu erfassen.',
+                          'Aus deiner Liste wählen – dann ist alles ausgefüllt.',
                     ),
                     items: [
                       const DropdownMenuItem(
                         value: _newMasterValue,
-                        child: Text('Neues Instrument erfassen'),
+                        child: Text('Neues Wertpapier eintragen'),
                       ),
                       ..._matchingStockMasters.map(
                         (stock) => DropdownMenuItem(
@@ -547,13 +532,6 @@ class _InvestmentEditorState extends State<_InvestmentEditor> {
                       }
                     },
                   ),
-                  if (_matchingStockMasters.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 8),
-                      child: Text(
-                        'Für diese Anlageklasse gibt es noch keine passenden Stammdaten. Beim Speichern wird ein neuer Datensatz angelegt.',
-                      ),
-                    ),
                   const SizedBox(height: 12),
                 ],
                 Card(
@@ -564,11 +542,13 @@ class _InvestmentEditorState extends State<_InvestmentEditor> {
                     ),
                     initiallyExpanded: !_usesSelectedMaster,
                     leading: const Icon(Icons.badge_outlined),
-                    title: const Text('Stammdaten'),
+                    title: const Text('Angaben zum Wertpapier'),
                     subtitle: Text(
                       _usesSelectedMaster
-                          ? 'Aus dem Portfolio-Katalog übernommen'
-                          : 'Werden beim Speichern dedupliziert angelegt',
+                          ? 'Aus deiner Liste übernommen'
+                          : _isCrypto
+                          ? 'Name und Symbol genügen, der Rest ist optional'
+                          : 'Name und ISIN genügen, der Rest ist optional',
                     ),
                     childrenPadding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
                     children: [
@@ -579,10 +559,11 @@ class _InvestmentEditorState extends State<_InvestmentEditor> {
                           required: true,
                           readOnly: _usesSelectedMaster,
                         ),
+                        // The ISIN identifies a security; crypto has none.
                         _field(
                           _symbol,
                           'Symbol',
-                          required: true,
+                          required: _isCrypto,
                           readOnly: _usesSelectedMaster,
                         ),
                       ]),
@@ -599,14 +580,7 @@ class _InvestmentEditorState extends State<_InvestmentEditor> {
                         ]),
                       ],
                       const SizedBox(height: 12),
-                      _responsiveFields([
-                        _readOnlyValue('Anlageklasse', _normalizedType),
-                        _field(
-                          _broker,
-                          'Broker',
-                          readOnly: _usesSelectedMaster,
-                        ),
-                      ]),
+                      _field(_broker, 'Broker', readOnly: _usesSelectedMaster),
                       const SizedBox(height: 12),
                       _responsiveFields([
                         _countryDropdown(),
@@ -778,7 +752,7 @@ class _InvestmentEditorState extends State<_InvestmentEditor> {
                         _responsiveFields([
                           _field(
                             _dividend,
-                            'Dividende je Stück / Ausschüttung',
+                            'Dividende je Stück',
                             number: true,
                             required: true,
                             suffixText: _dividendCurrency.text.toUpperCase(),
@@ -838,30 +812,55 @@ class _InvestmentEditorState extends State<_InvestmentEditor> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 12),
-                _responsiveFields([
-                  _field(
-                    _purchasePrice,
-                    'Kaufkurs',
-                    number: true,
-                    required: true,
+                const SizedBox(height: 16),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    widget.investment == null ? 'Kauf' : 'Kauf und Kurs',
+                    style: Theme.of(context).textTheme.titleSmall,
                   ),
+                ),
+                const SizedBox(height: 8),
+                _responsiveFields([
                   _field(
                     _quantity,
                     'Stückzahl',
                     number: true,
                     required: true,
-                    decimalPlaces: 2,
+                    decimalPlaces: 8,
+                  ),
+                  _field(
+                    _purchasePrice,
+                    'Kaufkurs je Stück',
+                    number: true,
+                    required: true,
                   ),
                   _field(_fees, 'Gebühren', number: true, required: true),
                 ]),
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: ListenableBuilder(
+                    listenable: Listenable.merge([
+                      _quantity,
+                      _purchasePrice,
+                      _fees,
+                    ]),
+                    builder: (context, _) => Text(
+                      _purchasePreview(),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 12),
                 _responsiveFields([
                   _field(
                     _currentPrice,
-                    'Aktueller Kurs',
+                    widget.investment == null
+                        ? 'Aktueller Kurs (leer = Kaufkurs)'
+                        : 'Aktueller Kurs',
                     number: true,
-                    required: true,
+                    required: widget.investment != null,
                   ),
                 ]),
                 if (_supportsDividends) ...[
@@ -887,9 +886,17 @@ class _InvestmentEditorState extends State<_InvestmentEditor> {
                   const SizedBox(height: 6),
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: Text(
-                      'Beispiel: 1 USD × 0,92 Kurs × 85 % nach 15 % Quellensteuer.',
-                      style: Theme.of(context).textTheme.bodySmall,
+                    child: ListenableBuilder(
+                      listenable: Listenable.merge([
+                        _quantity,
+                        _dividend,
+                        _dividendExchangeRate,
+                        _dividendWithholdingTax,
+                      ]),
+                      builder: (context, _) => Text(
+                        _dividendPreview(),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
                     ),
                   ),
                 ],
@@ -913,9 +920,11 @@ class _InvestmentEditorState extends State<_InvestmentEditor> {
                     child: const ListTile(
                       dense: true,
                       leading: Icon(Icons.info_outline_rounded),
-                      title: Text('Speichern oder Kaufen?'),
+                      title: Text('Kaufen oder nur eintragen?'),
                       subtitle: Text(
-                        'Speichern fügt die Position nur hinzu. Kaufen zieht Kaufwert und Gebühren vom verfügbaren Geld des Portfolio-Kontos ab.',
+                        '„Kaufen“ zieht Kaufsumme und Gebühren vom Geld im Depot ab. '
+                        '„Nur eintragen“ erfasst die Position ohne Geldbewegung, '
+                        'z. B. für ältere Käufe.',
                       ),
                     ),
                   ),
@@ -933,11 +942,12 @@ class _InvestmentEditorState extends State<_InvestmentEditor> {
         if (widget.investment == null) ...[
           OutlinedButton(
             onPressed: () => _save(buy: false),
-            child: const Text('Speichern'),
+            child: const Text('Nur eintragen'),
           ),
-          FilledButton(
+          FilledButton.icon(
             onPressed: () => _save(buy: true),
-            child: const Text('Kaufen'),
+            icon: const Icon(Icons.shopping_cart_checkout_rounded),
+            label: const Text('Kaufen'),
           ),
         ] else
           FilledButton(
@@ -984,10 +994,10 @@ class _InvestmentEditorState extends State<_InvestmentEditor> {
     decoration: InputDecoration(
       labelText: required && !readOnly ? '$label *' : label,
       suffixText: suffixText,
-      prefixIcon: Icon(
-        readOnly ? Icons.lock_outline_rounded : Icons.edit_outlined,
-        size: 18,
-      ),
+      // Only locked fields get an icon; a pencil on every field is noise.
+      prefixIcon: readOnly
+          ? const Icon(Icons.lock_outline_rounded, size: 18)
+          : null,
       filled: true,
       fillColor: readOnly
           ? Theme.of(context).colorScheme.surfaceContainerHighest
@@ -1018,25 +1028,6 @@ class _InvestmentEditorState extends State<_InvestmentEditor> {
       }
       return null;
     },
-  );
-
-  Widget _readOnlyValue(String label, String value) => TextFormField(
-    key: ValueKey('$label:$value'),
-    initialValue: value,
-    readOnly: true,
-    enableInteractiveSelection: false,
-    mouseCursor: SystemMouseCursors.basic,
-    style: TextStyle(
-      color: Theme.of(context).colorScheme.onSurface,
-      fontWeight: FontWeight.w600,
-    ),
-    decoration: InputDecoration(
-      labelText: label,
-      prefixIcon: const Icon(Icons.lock_outline_rounded, size: 18),
-      filled: true,
-      fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-    ),
   );
 
   Widget _responsiveFields(List<Widget> fields) => LayoutBuilder(
@@ -1091,7 +1082,7 @@ class _InvestmentEditorState extends State<_InvestmentEditor> {
       _knockOutBarrier.text = stock.knockOutBarrier.toString();
       _leverage.text = stock.leverage.toString();
       _subscriptionRatio.text = stock.subscriptionRatio.toString();
-      _dividend.text = stock.dividendPerShare.toString();
+      _dividend.text = formatDecimalInput(stock.dividendPerShare);
       if (stock.instrumentSubtype.isNotEmpty) {
         _instrumentSubtype = stock.instrumentSubtype;
       }
@@ -1106,17 +1097,57 @@ class _InvestmentEditorState extends State<_InvestmentEditor> {
           );
       _frequency = stock.dividendFrequency;
       _startMonth = stock.dividendStartMonth;
-      _dividendExchangeRate.text =
-          (countryRate?.exchangeRate ??
-                  (stock.dividendCurrency.toUpperCase() == 'EUR' ? 1 : 1))
-              .toString();
-      _dividendWithholdingTax.text = _isUnitedStates(stock.country)
-          ? _taxRateForCountry(stock.country, fallback: 15).toString()
-          : _taxRateForCountry(stock.country, fallback: 0).toString();
+      _dividendExchangeRate.text = rateText(
+        _currentRate(countryRate, _dividendCurrency.text),
+      );
+      _dividendWithholdingTax.text = _taxRateForCountry(
+        stock.country,
+      ).toString();
     });
   }
 
   double? _number(String? value) => parseAmount(value);
+
+  /// "54,862 Stück × 52,10 € + 1,00 € Gebühren = 2.859,31 €", live.
+  String _purchasePreview() {
+    final quantity = _number(_quantity.text) ?? 0;
+    final price = _number(_purchasePrice.text) ?? 0;
+    final fees = _number(_fees.text) ?? 0;
+    if (quantity <= 0 || price <= 0) {
+      return 'Stückzahl und Kaufkurs eintragen, die Summe erscheint hier.';
+    }
+    final currency = _instrumentCurrency.text.trim().isEmpty
+        ? widget.accountCurrency
+        : _instrumentCurrency.text.trim().toUpperCase();
+    return '${quantityText(quantity)} Stück × '
+        '${perShareMoney(price, currency: currency)}'
+        '${fees > 0 ? ' + ${money(fees, currency: currency)} Gebühren' : ''}'
+        ' = ${money(quantity * price + fees, currency: currency)}';
+  }
+
+  /// Gross and net of one payout for the entered shares, live.
+  String _dividendPreview() {
+    final quantity = _number(_quantity.text) ?? 0;
+    final perShare = _number(_dividend.text) ?? 0;
+    if (quantity <= 0 || perShare <= 0) {
+      return 'Mit Stückzahl und Dividende je Stück steht hier die Auszahlung.';
+    }
+    final currency = _dividendCurrency.text.trim().toUpperCase();
+    final withheld = isFundAssetType(_normalizedType)
+        ? 0.0
+        : (_number(_dividendWithholdingTax.text) ?? 0).clamp(0, 100);
+    final rate = currency == widget.accountCurrency
+        ? 1.0
+        : _number(_dividendExchangeRate.text) ?? 1;
+    final gross = roundCents(quantity * perShare);
+    final afterTax = gross - roundCents(gross * withheld / 100);
+    return 'Je Auszahlung: ${quantityText(quantity)} × '
+        '${perShareMoney(perShare, currency: currency)} = '
+        '${money(gross, currency: currency)} brutto'
+        '${withheld > 0 ? ', nach ${withheld.toStringAsFixed(withheld % 1 == 0 ? 0 : 2)} % Quellensteuer ${money(afterTax, currency: currency)}' : ''}'
+        '${currency == widget.accountCurrency ? '' : ' ≈ ${money(afterTax * rate, currency: widget.accountCurrency)}'}'
+        ' (vor deutscher Steuer)';
+  }
 
   static const _newMasterValue = '__new_portfolio_master__';
 
@@ -1211,11 +1242,12 @@ class _InvestmentEditorState extends State<_InvestmentEditor> {
       _country.text = selected;
       _dividendCurrency.text =
           configuration?.currency.toUpperCase() ??
+          withholdingTaxDefaultFor(selected)?.currency ??
           defaultCurrencyForCountry(selected, fallback: widget.accountCurrency);
-      _dividendExchangeRate.text = (configuration?.exchangeRate ?? 1)
-          .toString();
-      _dividendWithholdingTax.text = (configuration?.withholdingTaxRate ?? 0)
-          .toString();
+      _dividendExchangeRate.text = rateText(
+        _currentRate(configuration, _dividendCurrency.text),
+      );
+      _dividendWithholdingTax.text = _taxRateForCountry(selected).toString();
     });
   }
 
@@ -1341,7 +1373,9 @@ class _InvestmentEditorState extends State<_InvestmentEditor> {
         purchasePrice: _number(_purchasePrice.text) ?? 0,
         quantity: _number(_quantity.text) ?? 0,
         fees: Value(_number(_fees.text) ?? 0),
-        currentPrice: _number(_currentPrice.text) ?? 0,
+        // An empty current price on a new position is the purchase price.
+        currentPrice:
+            _number(_currentPrice.text) ?? _number(_purchasePrice.text) ?? 0,
         annualDividend: Value(_number(_dividend.text) ?? 0),
         dividendCurrency: Value(_dividendCurrency.text.trim().toUpperCase()),
         dividendExchangeRate: Value(_number(_dividendExchangeRate.text) ?? 1),
@@ -1358,20 +1392,28 @@ class _InvestmentEditorState extends State<_InvestmentEditor> {
     ));
   }
 
-  bool _isUnitedStates(String country) {
-    final normalized = country.trim().toLowerCase();
-    return normalized == 'usa' ||
-        normalized == 'us' ||
-        normalized.contains('vereinigte staat') ||
-        normalized.contains('united states');
+  /// The country's configured rate, else the ECB average.
+  double _currentRate(CountryTaxRate? row, String currency) {
+    final target = widget.accountCurrency;
+    if (row != null &&
+        isConfiguredRate(
+          row.exchangeRate,
+          currency,
+          target,
+          updatedAt: row.exchangeRateUpdatedAt,
+        )) {
+      return row.exchangeRate;
+    }
+    return defaultExchangeRate(currency, target) ?? 1;
   }
 
-  double _taxRateForCountry(String country, {required double fallback}) {
-    final normalized = country.trim().toLowerCase();
-    return widget.countryTaxRates
-            .where((item) => item.country.trim().toLowerCase() == normalized)
-            .firstOrNull
-            ?.withholdingTaxRate ??
-        fallback;
-  }
+  /// Stored rate for [country], else the standard value, else 0. Funds
+  /// pay out without foreign tax at investor level.
+  double _taxRateForCountry(String country) => isFundAssetType(_normalizedType)
+      ? 0
+      : withholdingTaxRateFor(country, widget.countryTaxRates);
 }
+
+/// Prefill for a number field: German decimals, nothing for no value.
+String? _decimal(double? value) =>
+    value == null ? null : formatDecimalInput(value);

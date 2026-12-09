@@ -23,28 +23,6 @@ extension PortfolioQueries on AppDatabase {
             ..orderBy([(row) => OrderingTerm.asc(row.name)]))
           .watch();
 
-  Stream<List<Investment>> watchDeletedInvestments(String userId) =>
-      (select(investments)
-            ..where(
-              (row) =>
-                  row.userId.equals(userId) &
-                  row.deletedAt.isNotNull() &
-                  row.quantity.isBiggerThanValue(0),
-            )
-            ..orderBy([(row) => OrderingTerm.desc(row.deletedAt)]))
-          .watch();
-
-  Future<List<Investment>> deletedInvestmentsFor(String userId) =>
-      (select(investments)
-            ..where(
-              (row) =>
-                  row.userId.equals(userId) &
-                  row.deletedAt.isNotNull() &
-                  row.quantity.isBiggerThanValue(0),
-            )
-            ..orderBy([(row) => OrderingTerm.desc(row.deletedAt)]))
-          .get();
-
   Stream<List<InvestmentPurchase>> watchInvestmentPurchases(String userId) =>
       (select(investmentPurchases)
             ..where((row) => row.userId.equals(userId) & row.deletedAt.isNull())
@@ -364,6 +342,7 @@ extension PortfolioQueries on AppDatabase {
     required double allowance,
     required double salesAllowanceUsed,
   }) async {
+    final converter = await _converterFor(userId);
     final holdings = await (select(
       investments,
     )..where((row) => row.userId.equals(userId))).get();
@@ -445,12 +424,16 @@ extension PortfolioQueries on AppDatabase {
       final quantity = (purchased - sold).clamp(0, double.infinity);
       if (quantity <= 0) continue;
       final schedule = event.schedule;
-      final tax = calculateGermanDividendTax(
+      final tax = calculateInvestmentDividendTax(
+        event.investment,
         grossAmount:
             (schedule?.amountPerShare ?? event.investment.annualDividend) *
             quantity,
-        exchangeRate:
-            schedule?.exchangeRate ?? event.investment.dividendExchangeRate,
+        exchangeRate: converter.dividendRate(
+          schedule?.exchangeRate ?? event.investment.dividendExchangeRate,
+          schedule?.currency ?? event.investment.dividendCurrency,
+          converter.baseCurrency,
+        ),
         withholdingTaxRate:
             schedule?.withholdingTaxRate ??
             event.investment.dividendWithholdingTaxRate,
@@ -560,7 +543,7 @@ extension PortfolioQueries on AppDatabase {
     );
     final allowanceUsed = tax.allowanceUsed;
     final taxPaid = tax.taxPaid;
-    final proceeds = ((proceedsBeforeTax - taxPaid) * 100).round() / 100;
+    final proceeds = roundCents(proceedsBeforeTax - taxPaid);
     final consistent = await _purchasesMatchHolding(investment, userId);
     await transaction(() async {
       await into(portfolioSales).insert(
@@ -762,9 +745,9 @@ extension PortfolioQueries on AppDatabase {
       allowanceUsed = realizedGain.clamp(0, available).toDouble();
       final taxable = (realizedGain - allowanceUsed).clamp(0, double.infinity);
       final capitalTax = taxable * .25;
-      taxPaid = ((capitalTax + capitalTax * .055) * 100).round() / 100;
+      taxPaid = roundCents(capitalTax + capitalTax * .055);
     }
-    final proceeds = ((proceedsBeforeTax - taxPaid) * 100).round() / 100;
+    final proceeds = roundCents(proceedsBeforeTax - taxPaid);
     final remainingGrams =
         ((asset.weightGrams - grams) * 1000000).round() / 1000000;
     await transaction(() async {
@@ -1041,28 +1024,6 @@ extension PortfolioQueries on AppDatabase {
               (row) => OrderingTerm.asc(row.name),
             ]))
           .watch();
-
-  Stream<List<PhysicalAsset>> watchDeletedPhysicalAssets(String userId) =>
-      (select(physicalAssets)
-            ..where(
-              (row) =>
-                  row.userId.equals(userId) &
-                  row.deletedAt.isNotNull() &
-                  row.weightGrams.isBiggerThanValue(0),
-            )
-            ..orderBy([(row) => OrderingTerm.desc(row.deletedAt)]))
-          .watch();
-
-  Future<List<PhysicalAsset>> deletedPhysicalAssetsFor(String userId) =>
-      (select(physicalAssets)
-            ..where(
-              (row) =>
-                  row.userId.equals(userId) &
-                  row.deletedAt.isNotNull() &
-                  row.weightGrams.isBiggerThanValue(0),
-            )
-            ..orderBy([(row) => OrderingTerm.desc(row.deletedAt)]))
-          .get();
 
   Future<void> savePhysicalAsset(PhysicalAssetsCompanion value) async {
     final accountId = value.accountId.value;

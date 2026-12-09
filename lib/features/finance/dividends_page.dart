@@ -10,12 +10,16 @@ import 'package:wealthflow_core/finance/currencies.dart';
 import 'package:wealthflow_core/finance/dividend_math.dart';
 import 'package:wealthflow_core/finance/dividend_projection.dart';
 import 'package:wealthflow_core/finance/portfolio_tax_summary.dart';
+import 'package:wealthflow_core/finance/sale_tax.dart';
 
 import '../../app/app_theme.dart';
 import '../../core/providers.dart';
 import '../../core/widgets/common_widgets.dart';
 import 'dividend_prompt.dart';
+import 'dividend_tax_breakdown.dart';
 import 'investments_page.dart';
+part 'dividends/payment_dialogs.dart';
+part 'dividends/quick_entry.dart';
 
 final _dividendInvestmentFilterProvider = StateProvider<String?>((_) => null);
 const _allDividendInvestments = '__all__';
@@ -93,6 +97,7 @@ class _DividendsPageState extends ConsumerState<DividendsPage> {
           purchases: purchases,
           includePhysicalAssets:
               preference?.includePhysicalAssetsInTaxAllowance ?? false,
+          converter: ref.watch(currencyConverterProvider),
           through: taxThrough,
         );
         var dividendItems = accountItems
@@ -112,6 +117,9 @@ class _DividendsPageState extends ConsumerState<DividendsPage> {
           purchases,
           sales,
           {for (final account in accounts) account.id: account.currency},
+          includePhysicalAssets:
+              preference?.includePhysicalAssetsInTaxAllowance ?? false,
+          converter: ref.watch(currencyConverterProvider),
         );
         dividendItems.sort(
           (a, b) => _netForInvestment(
@@ -191,108 +199,138 @@ class _DividendsPageState extends ConsumerState<DividendsPage> {
                             ],
                           ),
                         ),
-                        FilterChip(
-                          avatar: const Icon(Icons.bolt_rounded, size: 18),
-                          label: const Text('Automatisch buchen'),
-                          tooltip:
-                              'Dividenden mit bekanntem Zahltag ohne '
-                              'Nachfrage als Buchung übernehmen',
-                          selected:
-                              ref.watch(dividendAutoBookProvider).valueOrNull ??
-                              false,
-                          onSelected: (value) =>
-                              setDividendAutoBook(ref, value),
-                        ),
-                        SizedBox(
-                          width: 290,
-                          child: SearchableDropdownButtonFormField<String>(
-                            key: ValueKey(selectedAccountId),
-                            initialValue: selectedAccountId,
-                            isExpanded: true,
-                            decoration: const InputDecoration(
-                              labelText: 'Portfolio-Konto',
-                              prefixIcon: Icon(Icons.account_balance_rounded),
+                        // Phones get one row with the year; the rest folds away.
+                        _FilterOptions(
+                          summary: [
+                            selectedAccountId == _allDividendAccounts
+                                ? 'Alle Konten'
+                                : portfolioAccounts
+                                          .where(
+                                            (a) => a.id == selectedAccountId,
+                                          )
+                                          .firstOrNull
+                                          ?.label ??
+                                      'Konto',
+                            selectedId == _allDividendInvestments
+                                ? 'alle Aktien'
+                                : dividendItems
+                                          .where((i) => i.id == selectedId)
+                                          .firstOrNull
+                                          ?.name ??
+                                      'eine Aktie',
+                          ].join(' · '),
+                          children: [
+                            FilterChip(
+                              avatar: const Icon(Icons.bolt_rounded, size: 18),
+                              label: const Text('Automatisch buchen'),
+                              tooltip:
+                                  'Dividenden mit bekanntem Zahltag ohne '
+                                  'Nachfrage als Buchung übernehmen',
+                              selected:
+                                  ref
+                                      .watch(dividendAutoBookProvider)
+                                      .valueOrNull ??
+                                  false,
+                              onSelected: (value) =>
+                                  setDividendAutoBook(ref, value),
                             ),
-                            items: [
-                              const DropdownMenuItem(
-                                value: _allDividendAccounts,
-                                child: Text('Alle Portfolio-Konten'),
-                              ),
-                              ...portfolioAccounts.map(
-                                (account) => DropdownMenuItem(
-                                  value: account.id,
-                                  child: Text(
-                                    '${account.label} · ${account.currency}',
-                                    overflow: TextOverflow.ellipsis,
+                            SizedBox(
+                              width: 290,
+                              child: SearchableDropdownButtonFormField<String>(
+                                key: ValueKey(selectedAccountId),
+                                initialValue: selectedAccountId,
+                                isExpanded: true,
+                                decoration: const InputDecoration(
+                                  labelText: 'Portfolio-Konto',
+                                  prefixIcon: Icon(
+                                    Icons.account_balance_rounded,
                                   ),
                                 ),
-                              ),
-                            ],
-                            onChanged: (value) => setState(() {
-                              _selectedAccountId =
-                                  value ?? _allDividendAccounts;
-                              ref
-                                      .read(
-                                        _dividendInvestmentFilterProvider
-                                            .notifier,
-                                      )
-                                      .state =
-                                  _allDividendInvestments;
-                            }),
-                          ),
-                        ),
-                        if (dividendItems.isNotEmpty)
-                          SizedBox(
-                            width: 290,
-                            child: SearchableDropdownButtonFormField<String>(
-                              key: ValueKey(selectedId),
-                              initialValue: selectedId,
-                              isExpanded: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Aktienansicht',
-                                prefixIcon: Icon(Icons.filter_alt_rounded),
-                              ),
-                              items: [
-                                const DropdownMenuItem(
-                                  value: _allDividendInvestments,
-                                  child: Text('Alle Aktien'),
-                                ),
-                                ...dividendItems.map(
-                                  (item) => DropdownMenuItem(
-                                    value: item.id,
-                                    child: Text(
-                                      item.name,
-                                      overflow: TextOverflow.ellipsis,
+                                items: [
+                                  const DropdownMenuItem(
+                                    value: _allDividendAccounts,
+                                    child: Text('Alle Portfolio-Konten'),
+                                  ),
+                                  ...portfolioAccounts.map(
+                                    (account) => DropdownMenuItem(
+                                      value: account.id,
+                                      child: Text(
+                                        '${account.label} · ${account.currency}',
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ],
-                              onChanged: (value) =>
+                                ],
+                                onChanged: (value) => setState(() {
+                                  _selectedAccountId =
+                                      value ?? _allDividendAccounts;
                                   ref
                                           .read(
                                             _dividendInvestmentFilterProvider
                                                 .notifier,
                                           )
                                           .state =
-                                      value,
+                                      _allDividendInvestments;
+                                }),
+                              ),
                             ),
-                          ),
-                        if (_selectedYear == current.year)
-                          FilterChip(
-                            selected: _projectTaxToYearEnd,
-                            avatar: const Icon(Icons.event_available_rounded),
-                            label: Text(
-                              _projectTaxToYearEnd
-                                  ? 'Freistellung: Jahresende'
-                                  : 'Freistellung: heute',
+                            if (dividendItems.isNotEmpty)
+                              SizedBox(
+                                width: 290,
+                                child: SearchableDropdownButtonFormField<String>(
+                                  key: ValueKey(selectedId),
+                                  initialValue: selectedId,
+                                  isExpanded: true,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Aktienansicht',
+                                    prefixIcon: Icon(Icons.filter_alt_rounded),
+                                  ),
+                                  items: [
+                                    const DropdownMenuItem(
+                                      value: _allDividendInvestments,
+                                      child: Text('Alle Aktien'),
+                                    ),
+                                    ...dividendItems.map(
+                                      (item) => DropdownMenuItem(
+                                        value: item.id,
+                                        child: Text(
+                                          item.name,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  onChanged: (value) =>
+                                      ref
+                                              .read(
+                                                _dividendInvestmentFilterProvider
+                                                    .notifier,
+                                              )
+                                              .state =
+                                          value,
+                                ),
+                              ),
+                            if (_selectedYear == current.year)
+                              FilterChip(
+                                selected: _projectTaxToYearEnd,
+                                avatar: const Icon(
+                                  Icons.event_available_rounded,
+                                ),
+                                label: Text(
+                                  _projectTaxToYearEnd
+                                      ? 'Freistellung: Jahresende'
+                                      : 'Freistellung: heute',
+                                ),
+                                onSelected: (value) => setState(
+                                  () => _projectTaxToYearEnd = value,
+                                ),
+                              ),
+                            FilledButton.icon(
+                              onPressed: () => openFinance(ref, 1),
+                              icon: const Icon(Icons.edit_rounded),
+                              label: const Text('Positionen verwalten'),
                             ),
-                            onSelected: (value) =>
-                                setState(() => _projectTaxToYearEnd = value),
-                          ),
-                        FilledButton.icon(
-                          onPressed: () => openFinance(ref, 1),
-                          icon: const Icon(Icons.edit_rounded),
-                          label: const Text('Positionen verwalten'),
+                          ],
                         ),
                       ],
                     ),
@@ -623,7 +661,7 @@ String _perShareSummary(
       .firstOrNull;
   final gross = schedule?.amountPerShare ?? investment.annualDividend;
   final currency = schedule?.currency ?? investment.dividendCurrency;
-  return money(gross, currency: currency);
+  return perShareMoney(gross, currency: currency);
 }
 
 class _DividendCalendar extends ConsumerWidget {
@@ -814,394 +852,6 @@ class _DividendCalendar extends ConsumerWidget {
   }
 }
 
-Future<void> _showQuickEntry(
-  BuildContext context,
-  WidgetRef ref, {
-  required Investment investment,
-  required List<DividendSchedule> schedules,
-  required String baseCurrency,
-  required int year,
-}) => showDialog<void>(
-  context: context,
-  builder: (_) => Dialog(
-    insetPadding: const EdgeInsets.all(16),
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 920, maxHeight: 760),
-      child: _DividendQuickEntry(
-        investment: investment,
-        schedules: schedules,
-        baseCurrency: baseCurrency,
-        year: year,
-      ),
-    ),
-  ),
-);
-
-class _DividendQuickEntry extends ConsumerStatefulWidget {
-  const _DividendQuickEntry({
-    required this.investment,
-    required this.schedules,
-    required this.baseCurrency,
-    required this.year,
-  });
-
-  final Investment investment;
-  final List<DividendSchedule> schedules;
-  final String baseCurrency;
-  final int year;
-
-  @override
-  ConsumerState<_DividendQuickEntry> createState() =>
-      _DividendQuickEntryState();
-}
-
-class _DividendQuickEntryState extends ConsumerState<_DividendQuickEntry> {
-  late final Set<int> _editableMonths = {
-    ...dividendPaymentMonths(
-      widget.investment.dividendFrequency,
-      widget.investment.dividendStartMonth,
-    ),
-    ...widget.schedules.map((row) => row.paymentMonth),
-  };
-  late final List<TextEditingController> _amounts = List.generate(12, (index) {
-    final month = index + 1;
-    final row = _rowFor(month);
-    return TextEditingController(
-      text:
-          row?.amountPerShare.toString() ??
-          (widget.investment.annualDividend > 0
-              ? widget.investment.annualDividend.toString()
-              : ''),
-    );
-  });
-  late final List<DateTime?> _exDates = List.generate(
-    12,
-    (index) => _rowFor(index + 1)?.exDate,
-  );
-  late final List<DateTime?> _paymentDates = List.generate(
-    12,
-    (index) => _rowFor(index + 1)?.paymentDate,
-  );
-  late final _currency = TextEditingController(
-    text:
-        widget.schedules.firstOrNull?.currency ??
-        widget.investment.dividendCurrency,
-  );
-  late final _exchangeRate = TextEditingController(
-    text:
-        (widget.schedules.firstOrNull?.exchangeRate ??
-                widget.investment.dividendExchangeRate)
-            .toString(),
-  );
-  late final _taxRate = TextEditingController(
-    text:
-        (widget.schedules.firstOrNull?.withholdingTaxRate ??
-                widget.investment.dividendWithholdingTaxRate)
-            .toString(),
-  );
-  bool _saving = false;
-
-  DividendSchedule? _rowFor(int month) =>
-      widget.schedules.where((row) => row.paymentMonth == month).firstOrNull;
-
-  @override
-  void dispose() {
-    for (final controller in _amounts) {
-      controller.dispose();
-    }
-    _currency.dispose();
-    _exchangeRate.dispose();
-    _taxRate.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 8, 8),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Schnellerfassung · ${widget.investment.name}',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-              ),
-            ),
-            IconButton(
-              tooltip: 'Schließen',
-              onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.close_rounded),
-            ),
-          ],
-        ),
-      ),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            SizedBox(
-              width: 150,
-              child: TextField(
-                controller: _currency,
-                readOnly: true,
-                textCapitalization: TextCapitalization.characters,
-                onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(labelText: 'Währung'),
-              ),
-            ),
-            SizedBox(
-              width: 210,
-              child: TextField(
-                controller: _exchangeRate,
-                readOnly: true,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: InputDecoration(
-                  labelText: 'Kurs zu ${widget.baseCurrency}',
-                  helperText: '1 Fremdwährung = ? ${widget.baseCurrency}',
-                ),
-              ),
-            ),
-            SizedBox(
-              width: 180,
-              child: TextField(
-                controller: _taxRate,
-                readOnly: true,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: const InputDecoration(
-                  labelText: 'Quellensteuer',
-                  suffixText: '%',
-                  helperText: 'Aus Länder-Stammdaten',
-                ),
-              ),
-            ),
-            PopupMenuButton<int>(
-              tooltip: 'Einen Monat auf alle übernehmen',
-              onSelected: _copyMonthToAll,
-              itemBuilder: (_) => [
-                for (final month in _editableMonths)
-                  PopupMenuItem(
-                    value: month,
-                    child: Text('${monthNames[month - 1]} auf alle übernehmen'),
-                  ),
-              ],
-              child: const Chip(
-                avatar: Icon(Icons.copy_all_rounded, size: 18),
-                label: Text('Monat übernehmen'),
-              ),
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(height: 10),
-      const Divider(height: 1),
-      Expanded(
-        child: ListView.separated(
-          padding: const EdgeInsets.all(16),
-          itemCount: _editableMonths.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 10),
-          itemBuilder: (context, index) {
-            final month = _editableMonths.elementAt(index);
-            return Card(
-              margin: EdgeInsets.zero,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final fields = <Widget>[
-                      SizedBox(
-                        width: 130,
-                        child: TextField(
-                          controller: _amounts[month - 1],
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          decoration: InputDecoration(
-                            labelText: monthNames[month - 1],
-                            suffixText: _currency.text.toUpperCase(),
-                          ),
-                        ),
-                      ),
-                      _quickDateButton(
-                        label: 'Ex-Datum',
-                        value: _exDates[month - 1],
-                        icon: Icons.event_rounded,
-                        onChanged: (value) =>
-                            setState(() => _exDates[month - 1] = value),
-                      ),
-                      _quickDateButton(
-                        label: 'Zahlung',
-                        value: _paymentDates[month - 1],
-                        icon: Icons.payments_outlined,
-                        onChanged: (value) =>
-                            setState(() => _paymentDates[month - 1] = value),
-                      ),
-                    ];
-                    return constraints.maxWidth < 650
-                        ? Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              for (var i = 0; i < fields.length; i++) ...[
-                                fields[i],
-                                if (i < fields.length - 1)
-                                  const SizedBox(height: 8),
-                              ],
-                            ],
-                          )
-                        : Row(
-                            children: [
-                              for (var i = 0; i < fields.length; i++) ...[
-                                if (i > 0) const SizedBox(width: 10),
-                                if (i == 0)
-                                  fields[i]
-                                else
-                                  Expanded(child: fields[i]),
-                              ],
-                            ],
-                          );
-                  },
-                ),
-              ),
-            );
-          },
-        ),
-      ),
-      const Divider(height: 1),
-      Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            TextButton(
-              onPressed: _saving ? null : () => Navigator.pop(context),
-              child: const Text('Abbrechen'),
-            ),
-            const SizedBox(width: 8),
-            FilledButton.icon(
-              onPressed: _saving ? null : _save,
-              icon: _saving
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.save_rounded),
-              label: const Text('Alle speichern'),
-            ),
-          ],
-        ),
-      ),
-    ],
-  );
-
-  Widget _quickDateButton({
-    required String label,
-    required DateTime? value,
-    required IconData icon,
-    required ValueChanged<DateTime?> onChanged,
-  }) => OutlinedButton.icon(
-    onPressed: () async {
-      final selected = await showDatePicker(
-        context: context,
-        firstDate: DateTime(2000),
-        lastDate: DateTime(2100),
-        initialDate: value ?? DateTime.now(),
-      );
-      if (selected != null) onChanged(selected);
-    },
-    icon: Icon(icon),
-    label: Text(
-      value == null
-          ? '$label wählen'
-          : '$label ${DateFormat('dd.MM.yy').format(value)}',
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-    ),
-  );
-
-  double? _number(String value) => parseAmount(value);
-
-  Future<void> _save() async {
-    final userId = ref.read(currentUserIdProvider);
-    final rate = _number(_exchangeRate.text);
-    final tax = _number(_taxRate.text);
-    if (userId == null ||
-        _currency.text.trim().isEmpty ||
-        rate == null ||
-        rate <= 0 ||
-        tax == null ||
-        tax < 0 ||
-        tax > 100) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Bitte Umrechnung und Steuer prüfen.')),
-      );
-      return;
-    }
-    setState(() => _saving = true);
-    final database = ref.read(databaseProvider);
-    final now = DateTime.now().toUtc();
-    for (final month in _editableMonths) {
-      final old = _rowFor(month);
-      final amount = _number(_amounts[month - 1].text);
-      if (amount == null || amount <= 0) {
-        if (old != null) await database.deleteDividendSchedule(old.id, userId);
-        continue;
-      }
-      await database.saveDividendSchedule(
-        DividendSchedulesCompanion.insert(
-          id: old?.id ?? const Uuid().v4(),
-          userId: userId,
-          investmentId: widget.investment.id,
-          paymentMonth: month,
-          amountPerShare: amount,
-          exDate: Value(_exDates[month - 1]),
-          paymentDate: Value(_paymentDates[month - 1]),
-          paymentYear: Value(widget.year),
-          currency: Value(_currency.text.trim().toUpperCase()),
-          exchangeRate: Value(rate),
-          withholdingTaxRate: Value(tax.clamp(0, 100)),
-          createdAt: old?.createdAt ?? now,
-          updatedAt: now,
-        ),
-      );
-    }
-    if (mounted) {
-      Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Dividendenwerte wurden gespeichert.')),
-      );
-    }
-  }
-
-  void _copyMonthToAll(int sourceMonth) {
-    final sourceIndex = sourceMonth - 1;
-    setState(() {
-      for (final month in _editableMonths) {
-        if (month == sourceMonth) continue;
-        _amounts[month - 1].text = _amounts[sourceIndex].text;
-        final ex = _exDates[sourceIndex];
-        final payment = _paymentDates[sourceIndex];
-        _exDates[month - 1] = ex == null
-            ? null
-            : DateTime(widget.year, month, ex.day);
-        _paymentDates[month - 1] = payment == null
-            ? null
-            : DateTime(widget.year, month, payment.day);
-      }
-    });
-  }
-}
-
 class _AnnualDividendChart extends StatelessWidget {
   const _AnnualDividendChart({
     required this.investment,
@@ -1255,7 +905,13 @@ class _AnnualDividendChart extends StatelessWidget {
               showTitles: true,
               getTitlesWidget: (value, meta) => Padding(
                 padding: const EdgeInsets.only(top: 6),
-                child: Text(monthNames[value.toInt()].substring(0, 3)),
+                // Phones show "J F M …" so twelve labels fit side by side.
+                child: Text(
+                  MediaQuery.sizeOf(context).width < 600
+                      ? monthNames[value.toInt()].substring(0, 1)
+                      : monthNames[value.toInt()].substring(0, 3),
+                  style: const TextStyle(fontSize: 12),
+                ),
               ),
             ),
           ),
@@ -1383,658 +1039,6 @@ class _DividendMonthCard extends StatelessWidget {
   }
 }
 
-Future<void> _showDividendPayments(
-  BuildContext context, {
-  required String title,
-  required List<ProjectedDividend> payments,
-  required String baseCurrency,
-}) {
-  var newestFirst = true;
-  return showDialog<void>(
-    context: context,
-    builder: (dialogContext) => StatefulBuilder(
-      builder: (context, setState) {
-        final sorted = [...payments]
-          ..sort(
-            (a, b) => newestFirst
-                ? b.date.compareTo(a.date)
-                : a.date.compareTo(b.date),
-          );
-        return AlertDialog(
-          title: Row(
-            children: [
-              Expanded(child: Text(title)),
-              TextButton.icon(
-                onPressed: () => setState(() => newestFirst = !newestFirst),
-                icon: Icon(
-                  newestFirst
-                      ? Icons.arrow_downward_rounded
-                      : Icons.arrow_upward_rounded,
-                ),
-                label: Text(newestFirst ? 'Neueste' : 'Älteste'),
-              ),
-            ],
-          ),
-          content: SizedBox(
-            width: (MediaQuery.sizeOf(context).width - 64).clamp(280, 620),
-            child: sorted.isEmpty
-                ? const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 28),
-                    child: Text(
-                      'In diesem Zeitraum sind keine Dividenden vorhanden.',
-                      textAlign: TextAlign.center,
-                    ),
-                  )
-                : ListView.separated(
-                    shrinkWrap: true,
-                    itemCount: sorted.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1),
-                    itemBuilder: (context, index) {
-                      final payment = sorted[index];
-                      final status = !payment.paymentDateKnown
-                          ? 'Zahltag offen'
-                          : payment.date.isAfter(DateTime.now())
-                          ? 'Zukünftig'
-                          : 'Eingegangen';
-                      return ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: CircleAvatar(
-                          child: Text(
-                            payment.investment.symbol.isEmpty
-                                ? payment.investment.name.substring(0, 1)
-                                : payment.investment.symbol.substring(0, 1),
-                          ),
-                        ),
-                        title: Text(payment.investment.name),
-                        subtitle: Text(
-                          '${DateFormat('dd.MM.yyyy').format(payment.date)} · $status',
-                        ),
-                        trailing: Text(
-                          money(
-                            payment.tax.net,
-                            currency: payment.accountCurrency,
-                          ),
-                          style: const TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                        onTap: () => _showDividendPaymentDetail(
-                          context,
-                          payment: payment,
-                        ),
-                      );
-                    },
-                  ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Schließen'),
-            ),
-          ],
-        );
-      },
-    ),
-  );
-}
-
-Future<void> _showDividendPaymentDetail(
-  BuildContext context, {
-  required ProjectedDividend payment,
-}) => showDialog<void>(
-  context: context,
-  builder: (dialogContext) {
-    final tax = payment.tax;
-    final accountCurrency = payment.accountCurrency;
-    final rate =
-        payment.sourceCurrency.toUpperCase() == accountCurrency.toUpperCase()
-        ? 1.0
-        : payment.exchangeRate <= 0
-        ? 1.0
-        : payment.exchangeRate;
-    return AlertDialog(
-      title: Text('${payment.investment.name} · Brutto bis Netto'),
-      content: SizedBox(
-        width: (MediaQuery.sizeOf(context).width - 80).clamp(280.0, 720.0),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _DividendTaxRow(
-                label: 'Brutto',
-                value: tax.grossSource,
-                currency: payment.sourceCurrency,
-                emphasized: true,
-              ),
-              _DividendTaxRow(
-                label:
-                    'Quellensteuer (${payment.withholdingTaxRate.toStringAsFixed(2)} % · ${payment.investment.country})',
-                value: -tax.withholdingTaxSource,
-                currency: payment.sourceCurrency,
-              ),
-              const SizedBox(height: 6),
-              _DividendTaxRow(
-                label: 'Zwischensumme nach Quellensteuer',
-                value: tax.grossSource - tax.withholdingTaxSource,
-                currency: payment.sourceCurrency,
-                emphasized: true,
-              ),
-              Padding(
-                padding: const EdgeInsets.only(top: 2, bottom: 6),
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    '${payment.sourceCurrency.toUpperCase()} → ${accountCurrency.toUpperCase()} · Kurs ${rate.toStringAsFixed(6)}',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ),
-              ),
-              _DividendTaxRow(
-                label: 'Nach Quellensteuer umgerechnet',
-                value: tax.gross - tax.withholdingTax,
-                currency: accountCurrency,
-              ),
-              if (tax.creditableWithholdingTax > 0)
-                _DividendTaxRow(
-                  label: 'Davon anrechenbare Quellensteuer',
-                  value: tax.creditableWithholdingTax,
-                  currency: accountCurrency,
-                  informational: true,
-                ),
-              _DividendTaxRow(
-                label: 'Kapitalertragsteuer ($germanCapitalGainsTaxRate %)',
-                value: -tax.germanCapitalTax,
-                currency: accountCurrency,
-              ),
-              _DividendTaxRow(
-                label:
-                    'Solidaritätszuschlag ($solidaritySurchargeRate % auf Kapitalertragsteuer)',
-                value: -tax.solidaritySurcharge,
-                currency: accountCurrency,
-              ),
-              if (tax.churchTax > 0)
-                _DividendTaxRow(
-                  label: 'Kirchensteuer',
-                  value: -tax.churchTax,
-                  currency: accountCurrency,
-                ),
-              if (tax.allowanceUsed > 0)
-                _DividendTaxRow(
-                  label: 'Genutzter Freistellungsauftrag',
-                  value: tax.allowanceUsed,
-                  currency: accountCurrency,
-                  informational: true,
-                ),
-              const Divider(height: 18),
-              _DividendTaxRow(
-                label: 'Netto',
-                value: tax.net,
-                currency: accountCurrency,
-                emphasized: true,
-              ),
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        FilledButton(
-          onPressed: () => Navigator.pop(dialogContext),
-          child: const Text('Fertig'),
-        ),
-      ],
-    );
-  },
-);
-
-class _DividendTaxRow extends StatelessWidget {
-  const _DividendTaxRow({
-    required this.label,
-    required this.value,
-    required this.currency,
-    this.emphasized = false,
-    this.informational = false,
-  });
-
-  final String label;
-  final double value;
-  final String currency;
-  final bool emphasized;
-  final bool informational;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 7),
-    child: LayoutBuilder(
-      builder: (context, constraints) {
-        final labelWidget = Text(
-          label,
-          style: TextStyle(
-            fontWeight: emphasized ? FontWeight.w800 : FontWeight.w500,
-            color: informational
-                ? Theme.of(context).colorScheme.onSurfaceVariant
-                : null,
-          ),
-        );
-        Widget amount(double value, String currency) => FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerRight,
-          child: Text(
-            _signedMoney(value, currency),
-            textAlign: TextAlign.right,
-            style: TextStyle(
-              fontWeight: emphasized ? FontWeight.w800 : FontWeight.w600,
-              color: value < 0 ? WealthColors.of(context).expense : null,
-            ),
-          ),
-        );
-        final valueWidget = amount(value, currency);
-        if (constraints.maxWidth < 560) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [labelWidget, const SizedBox(height: 5), valueWidget],
-          );
-        }
-        return Row(
-          children: [
-            Expanded(flex: 3, child: labelWidget),
-            const SizedBox(width: 16),
-            Expanded(flex: 2, child: valueWidget),
-          ],
-        );
-      },
-    ),
-  );
-}
-
-String _signedMoney(double value, String currency) =>
-    '${value < 0 ? '−' : ''}${money(value.abs(), currency: currency)}';
-
-Future<void> _showScheduleEditor(
-  BuildContext context,
-  WidgetRef ref, {
-  required Investment investment,
-  DividendSchedule? schedule,
-  required String baseCurrency,
-}) async {
-  final existing =
-      (ref.read(dividendSchedulesProvider).valueOrNull ??
-              const <DividendSchedule>[])
-          .where((row) => row.investmentId == investment.id)
-          .toList();
-  final amount = TextEditingController(
-    text:
-        schedule?.amountPerShare.toString() ??
-        (investment.annualDividend > 0
-            ? investment.annualDividend.toString()
-            : ''),
-  );
-  var startMonth =
-      schedule?.paymentMonth ?? existing.firstOrNull?.paymentMonth ?? 1;
-  var months = schedule != null
-      ? <int>{schedule.paymentMonth}
-      : <int>{startMonth};
-  var exDate = schedule?.exDate;
-  var paymentDate = schedule?.paymentDate;
-  final currency = TextEditingController(
-    text: schedule?.currency ?? investment.dividendCurrency,
-  );
-  final exchangeRate = TextEditingController(
-    text: (schedule?.exchangeRate ?? investment.dividendExchangeRate)
-        .toString(),
-  );
-  final taxRate = TextEditingController(
-    text:
-        (schedule?.withholdingTaxRate ?? investment.dividendWithholdingTaxRate)
-            .toString(),
-  );
-  final key = GlobalKey<FormState>();
-  final result = await showDialog<bool>(
-    context: context,
-    builder: (dialogContext) => StatefulBuilder(
-      builder: (context, setDialogState) => AlertDialog(
-        title: Text('Auszahlung für ${investment.name}'),
-        content: SizedBox(
-          width: (MediaQuery.sizeOf(context).width - 64).clamp(280, 560),
-          child: Form(
-            key: key,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (schedule == null) ...[
-                    SearchableDropdownButtonFormField<int>(
-                      initialValue: startMonth,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Startmonat des Rhythmus',
-                      ),
-                      items: List.generate(
-                        12,
-                        (index) => DropdownMenuItem(
-                          value: index + 1,
-                          child: Text(monthNames[index]),
-                        ),
-                      ),
-                      onChanged: (value) {
-                        if (value == null) return;
-                        setDialogState(() {
-                          startMonth = value;
-                          months = <int>{startMonth};
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  Text(
-                    schedule == null
-                        ? 'Auszahlungsmonate'
-                        : 'Abweichende Auszahlung',
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (var month = 1; month <= 12; month++)
-                        FilterChip(
-                          label: Text(monthNames[month - 1].substring(0, 3)),
-                          selected: months.contains(month),
-                          onSelected: schedule != null
-                              ? null
-                              : (selected) => setDialogState(() {
-                                  if (selected) {
-                                    months.add(month);
-                                  } else {
-                                    months.remove(month);
-                                  }
-                                }),
-                        ),
-                    ],
-                  ),
-                  if (months.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        'Wähle mindestens einen Auszahlungsmonat.',
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: amount,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    onChanged: (_) => setDialogState(() {}),
-                    decoration: InputDecoration(
-                      labelText: 'Dividende je Aktie und Auszahlung',
-                      suffixText: currency.text.trim().toUpperCase(),
-                    ),
-                    validator: (value) {
-                      final parsed = parseAmount(value);
-                      return parsed == null || parsed <= 0
-                          ? 'Bitte einen positiven Betrag eingeben.'
-                          : null;
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: months.length == 1
-                        ? () async {
-                            final selected = await showDatePicker(
-                              context: context,
-                              firstDate: DateTime(2000),
-                              lastDate: DateTime(2100),
-                              initialDate: exDate ?? DateTime.now(),
-                            );
-                            if (selected != null) {
-                              setDialogState(() => exDate = selected);
-                            }
-                          }
-                        : null,
-                    icon: const Icon(Icons.event_rounded),
-                    label: Text(
-                      months.length > 1
-                          ? 'Ex-Datum bei Bedarf je Monat bearbeiten'
-                          : exDate == null
-                          ? 'Ex-Datum auswählen'
-                          : 'Ex-Datum ${DateFormat('dd.MM.yyyy').format(exDate!)}',
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: months.length == 1
-                        ? () async {
-                            final selected = await showDatePicker(
-                              context: context,
-                              firstDate: DateTime(2000),
-                              lastDate: DateTime(2100),
-                              initialDate: paymentDate ?? DateTime.now(),
-                            );
-                            if (selected != null) {
-                              setDialogState(() => paymentDate = selected);
-                            }
-                          }
-                        : null,
-                    icon: const Icon(Icons.payments_outlined),
-                    label: Text(
-                      months.length > 1
-                          ? 'Zahlungstermin bei Bedarf je Eintrag bearbeiten'
-                          : paymentDate == null
-                          ? 'Zahlungstermin auswählen'
-                          : 'Zahlung ${DateFormat('dd.MM.yyyy').format(paymentDate!)}',
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  SearchableDropdownButtonFormField<String>(
-                    initialValue: currency.text.trim().toUpperCase(),
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Währung'),
-                    items:
-                        <String>{
-                              ...supportedIsoCurrencies,
-                              currency.text.trim().toUpperCase(),
-                            }
-                            .where((value) => value.isNotEmpty)
-                            .map(
-                              (value) => DropdownMenuItem(
-                                value: value,
-                                child: Text(value),
-                              ),
-                            )
-                            .toList(),
-                    onChanged: (value) => setDialogState(
-                      () => currency.text = value ?? currency.text,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: exchangeRate,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    onChanged: (_) => setDialogState(() {}),
-                    decoration: InputDecoration(
-                      labelText: 'Umrechnung zu $baseCurrency',
-                      helperText:
-                          '1 ${currency.text.trim().toUpperCase()} = ? $baseCurrency',
-                    ),
-                    validator: (value) {
-                      final parsed = parseAmount(value);
-                      return parsed == null || parsed <= 0
-                          ? 'Bitte einen positiven Kurs eingeben.'
-                          : null;
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: taxRate,
-                    readOnly: true,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    onChanged: (_) => setDialogState(() {}),
-                    decoration: const InputDecoration(
-                      labelText: 'Quellensteuer',
-                      suffixText: '%',
-                      helperText:
-                          'Wird über das Land in der Administration festgelegt.',
-                    ),
-                    validator: (value) {
-                      final parsed = parseAmount(value);
-                      return parsed == null || parsed < 0 || parsed > 100
-                          ? 'Wert zwischen 0 und 100 eingeben.'
-                          : null;
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  Builder(
-                    builder: (context) {
-                      final gross = parseAmount(amount.text) ?? 0;
-                      final rate = parseAmount(exchangeRate.text) ?? 0;
-                      final tax = parseAmount(taxRate.text) ?? 0;
-                      final allowance =
-                          ref
-                              .read(preferencesProvider)
-                              .valueOrNull
-                              ?.taxAllowance ??
-                          1000;
-                      final sourceCurrency = currency.text.trim().toUpperCase();
-                      final result = calculateGermanDividendTax(
-                        grossAmount: gross * investment.quantity,
-                        exchangeRate: rate,
-                        withholdingTaxRate: tax,
-                        allowanceRemaining: allowance,
-                      );
-                      return DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Text(
-                                'Auszahlungsweg für die Position',
-                                style: Theme.of(context).textTheme.titleSmall,
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                '${investment.quantity.toStringAsFixed(6).replaceFirst(RegExp(r'\.?0+$'), '')} Stück × '
-                                '${amount.text.trim()} $sourceCurrency = '
-                                '${money(result.grossSource, currency: sourceCurrency)} brutto',
-                              ),
-                              Text(
-                                '− ${money(result.withholdingTaxSource, currency: sourceCurrency)} Quellensteuer = '
-                                '${money(result.grossSource - result.withholdingTaxSource, currency: sourceCurrency)}'
-                                ' × ${rate.toStringAsFixed(4)} = '
-                                '${money(result.gross - result.withholdingTax, currency: baseCurrency)}',
-                              ),
-                              Text(
-                                '− ${money(result.germanCapitalTax, currency: baseCurrency)} Kapitalertragsteuer · '
-                                '− ${money(result.solidaritySurcharge, currency: baseCurrency)} Soli',
-                              ),
-                              Text(
-                                '${money(result.net, currency: baseCurrency)} netto',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Abbrechen'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (months.isNotEmpty &&
-                  (key.currentState?.validate() ?? false)) {
-                Navigator.pop(dialogContext, true);
-              }
-            },
-            child: const Text('Speichern'),
-          ),
-        ],
-      ),
-    ),
-  );
-  if (result == true) {
-    final userId = ref.read(currentUserIdProvider);
-    if (userId != null) {
-      final now = DateTime.now().toUtc();
-      final database = ref.read(databaseProvider);
-      for (final month in months) {
-        final old = schedule;
-        await database.saveDividendSchedule(
-          DividendSchedulesCompanion.insert(
-            id: old?.id ?? const Uuid().v4(),
-            userId: userId,
-            investmentId: investment.id,
-            paymentMonth: month,
-            amountPerShare: parseAmount(amount.text)!,
-            exDate: Value(months.length == 1 ? exDate : old?.exDate),
-            paymentDate: Value(
-              months.length == 1 ? paymentDate : old?.paymentDate,
-            ),
-            paymentYear: Value(
-              (paymentDate ?? exDate)?.year ?? DateTime.now().year,
-            ),
-            currency: Value(currency.text.trim().toUpperCase()),
-            exchangeRate: Value(parseAmount(exchangeRate.text)!),
-            withholdingTaxRate: Value(parseAmount(taxRate.text)!),
-            createdAt: old?.createdAt ?? now,
-            updatedAt: now,
-          ),
-        );
-      }
-    }
-  }
-  amount.dispose();
-  currency.dispose();
-  exchangeRate.dispose();
-  taxRate.dispose();
-}
-
-Future<void> _deleteSchedule(
-  BuildContext context,
-  WidgetRef ref,
-  DividendSchedule schedule,
-) async {
-  if (!await confirmDelete(
-    context,
-    title: 'Auszahlung löschen?',
-    message: 'Der Eintrag wird aus dem Dividendenkalender entfernt.',
-  )) {
-    return;
-  }
-  final userId = ref.read(currentUserIdProvider);
-  if (userId != null) {
-    await ref
-        .read(databaseProvider)
-        .deleteDividendSchedule(schedule.id, userId);
-  }
-}
-
-/// Year total after taxes with the monthly bars on top of the page.
 class _DividendHero extends StatelessWidget {
   const _DividendHero({
     required this.year,
@@ -2082,6 +1086,8 @@ class _DividendHero extends StatelessWidget {
                 color: colors.income,
               ),
             ),
+            const SizedBox(height: 12),
+            _DividendGoal(monthly: yearly / 12, currency: baseCurrency),
             const SizedBox(height: 16),
             SizedBox(
               height: 200,
@@ -2122,5 +1128,160 @@ class _DividendHero extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Filters and options of the dividends page. On phones they fold into one
+/// line with a summary, so the figures come first.
+class _FilterOptions extends StatelessWidget {
+  const _FilterOptions({required this.summary, required this.children});
+
+  final String summary;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final options = Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: children,
+    );
+    if (MediaQuery.sizeOf(context).width >= 600) return options;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          leading: const Icon(Icons.tune_rounded),
+          title: const Text('Filter & Optionen'),
+          subtitle: Text(summary, maxLines: 1, overflow: TextOverflow.ellipsis),
+          childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          expandedAlignment: Alignment.centerLeft,
+          children: [options],
+        ),
+      ),
+    );
+  }
+}
+
+/// "13,56 € von 100 € im Monat": progress towards the user's dividend goal.
+class _DividendGoal extends ConsumerWidget {
+  const _DividendGoal({required this.monthly, required this.currency});
+
+  final double monthly;
+  final String currency;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = WealthColors.of(context);
+    final goal = ref.watch(dividendGoalProvider).valueOrNull;
+    if (goal == null) {
+      return TextButton.icon(
+        style: TextButton.styleFrom(padding: EdgeInsets.zero),
+        onPressed: () => _editGoal(context, ref, null),
+        icon: const Icon(Icons.flag_outlined, size: 18),
+        label: const Text('Monatsziel für Dividenden festlegen'),
+      );
+    }
+    final progress = (monthly / goal).clamp(0.0, 1.0);
+    final reached = monthly >= goal;
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: () => _editGoal(context, ref, goal),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  reached ? Icons.emoji_events_outlined : Icons.flag_outlined,
+                  size: 18,
+                  color: colors.income,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    reached
+                        ? 'Ziel erreicht: ${money(monthly, currency: currency)} '
+                              'von ${money(goal, currency: currency)} im Monat'
+                        : '${money(monthly, currency: currency)} von '
+                              '${money(goal, currency: currency)} im Monat · '
+                              'noch ${money(goal - monthly, currency: currency)}',
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                ),
+                Text(
+                  '${(monthly / goal * 100).round()} %',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: colors.income,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 8,
+                color: colors.income,
+                backgroundColor: colors.incomeSoft,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _editGoal(
+    BuildContext context,
+    WidgetRef ref,
+    double? current,
+  ) async {
+    final controller = TextEditingController(
+      text: current == null ? '' : formatAmountInput(current),
+    );
+    final result = await showDialog<double>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Monatsziel für Dividenden'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            labelText: 'Nach Steuern pro Monat',
+            suffixText: currency,
+            helperText:
+                'Zum Beispiel 100 – der Fortschritt steht im Überblick.',
+          ),
+          onSubmitted: (value) =>
+              Navigator.pop(dialogContext, parseAmount(value)),
+        ),
+        actions: [
+          if (current != null)
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, 0.0),
+              child: const Text('Ziel entfernen'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(dialogContext, parseAmount(controller.text)),
+            child: const Text('Speichern'),
+          ),
+        ],
+      ),
+    );
+    disposeAfterClose(controller);
+    if (result != null) await setDividendGoal(ref, result);
   }
 }

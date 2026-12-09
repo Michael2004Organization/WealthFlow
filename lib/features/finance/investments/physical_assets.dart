@@ -97,7 +97,7 @@ Future<void> _showPhysicalAssetEditor(
 }) async {
   final name = TextEditingController(text: asset?.name);
   final quantity = TextEditingController(
-    text: asset?.quantity.toString() ?? '1',
+    text: formatDecimalInput(asset?.quantity ?? 1),
   );
   final weightGrams = TextEditingController(
     text: asset?.weightGrams.toString() ?? '0',
@@ -311,7 +311,7 @@ Future<void> _showPhysicalAssetEditor(
     currentPricePerGram,
     notes,
   ]) {
-    controller.dispose();
+    disposeAfterClose(controller);
   }
 }
 
@@ -469,7 +469,7 @@ Future<void> _showPhysicalSaleDialog(
       }
     }, source: 'Sachwert-Verkauf speichern');
   }
-  grams.dispose();
-  price.dispose();
-  fee.dispose();
+  disposeAfterClose(grams);
+  disposeAfterClose(price);
+  disposeAfterClose(fee);
 }

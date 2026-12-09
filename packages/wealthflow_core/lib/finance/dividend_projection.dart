@@ -1,6 +1,8 @@
 import '../database/app_database.dart';
+import 'currency_conversion.dart';
 import 'dividend_math.dart';
 import 'portfolio_tax_summary.dart';
+import 'sale_tax.dart';
 
 final class ProjectedDividend {
   const ProjectedDividend({
@@ -14,6 +16,8 @@ final class ProjectedDividend {
     required this.exchangeRate,
     required this.grossSource,
     required this.accountCurrency,
+    this.shares = 0,
+    this.amountPerShare = 0,
   });
 
   final Investment investment;
@@ -26,11 +30,17 @@ final class ProjectedDividend {
   final double exchangeRate;
   final double grossSource;
   final String accountCurrency;
+
+  /// Shares held on the payment date and gross dividend per share in
+  /// [sourceCurrency], as on the statement: 54,862 × 0,2715 USD.
+  final double shares;
+  final double amountPerShare;
 }
 
 /// Expected dividend payouts of [year], after foreign withholding tax and
 /// German capital gains tax. The saver allowance is consumed in payout order.
-/// Exact schedules win over the investment's frequency estimate.
+/// Exact schedules win over the investment's frequency estimate. Sales of
+/// the same year use up the allowance first, in date order.
 List<ProjectedDividend> buildDividendProjection(
   List<Investment> investments,
   List<DividendSchedule> schedules,
@@ -38,8 +48,12 @@ List<ProjectedDividend> buildDividendProjection(
   int year,
   List<InvestmentPurchase> purchases,
   List<PortfolioSale> sales,
-  Map<String, String> accountCurrencies,
-) {
+  Map<String, String> accountCurrencies, {
+  bool includePhysicalAssets = false,
+  CurrencyConverter? converter,
+}) {
+  // Without the user's rates the ECB averages apply.
+  final rates = converter ?? CurrencyConverter('EUR', const {});
   var remainingAllowance = allowance.clamp(0, double.infinity).toDouble();
   final events =
       <
@@ -73,9 +87,11 @@ List<ProjectedDividend> buildDividendProjection(
             investment: investment,
             month: month,
             amount: row.amountPerShare,
-            exchangeRate: sourceCurrency == accountCurrency
-                ? 1
-                : row.exchangeRate,
+            exchangeRate: rates.dividendRate(
+              row.exchangeRate,
+              sourceCurrency,
+              accountCurrency,
+            ),
             withholdingTaxRate: row.withholdingTaxRate,
             currency: sourceCurrency,
             date: row.paymentDate ?? row.exDate ?? DateTime(year, month, 1),
@@ -92,9 +108,11 @@ List<ProjectedDividend> buildDividendProjection(
           investment: investment,
           month: month,
           amount: investment.annualDividend,
-          exchangeRate: sourceCurrency == accountCurrency
-              ? 1
-              : investment.dividendExchangeRate,
+          exchangeRate: rates.dividendRate(
+            investment.dividendExchangeRate,
+            sourceCurrency,
+            accountCurrency,
+          ),
           withholdingTaxRate: investment.dividendWithholdingTaxRate,
           currency: sourceCurrency,
           date: DateTime(year, month),
@@ -108,8 +126,26 @@ List<ProjectedDividend> buildDividendProjection(
         ? byDate
         : a.investment.name.compareTo(b.investment.name);
   });
+  // Gains from sales use the same allowance, in the order they happened.
+  final yearSales =
+      sales
+          .where(
+            (sale) =>
+                sale.soldAt.year == year &&
+                (includePhysicalAssets || sale.assetKind != 'physical'),
+          )
+          .toList()
+        ..sort((a, b) => a.soldAt.compareTo(b.soldAt));
+  var nextSale = 0;
   final result = <ProjectedDividend>[];
   for (final event in events) {
+    while (nextSale < yearSales.length &&
+        !yearSales[nextSale].soldAt.isAfter(event.date)) {
+      remainingAllowance =
+          (remainingAllowance - yearSales[nextSale++].allowanceUsed)
+              .clamp(0, double.infinity)
+              .toDouble();
+    }
     final shares = investmentSharesAt(
       investment: event.investment,
       date: event.date,
@@ -117,7 +153,8 @@ List<ProjectedDividend> buildDividendProjection(
       sales: sales,
     );
     if (event.amount <= 0 || shares <= 0) continue;
-    final tax = calculateGermanDividendTax(
+    final tax = calculateInvestmentDividendTax(
+      event.investment,
       grossAmount: event.amount * shares,
       exchangeRate: event.exchangeRate,
       withholdingTaxRate: event.withholdingTaxRate,
@@ -129,7 +166,9 @@ List<ProjectedDividend> buildDividendProjection(
         investment: event.investment,
         month: event.month,
         tax: tax,
-        withholdingTaxRate: event.withholdingTaxRate,
+        withholdingTaxRate: isFundAssetType(event.investment.assetType)
+            ? 0
+            : event.withholdingTaxRate,
         date: event.date,
         paymentDateKnown: schedules.any(
           (row) =>
@@ -142,6 +181,8 @@ List<ProjectedDividend> buildDividendProjection(
         sourceCurrency: event.currency,
         exchangeRate: event.exchangeRate,
         grossSource: event.amount * shares,
+        shares: shares,
+        amountPerShare: event.amount,
         accountCurrency: accountCurrencies[event.investment.accountId] ?? 'EUR',
       ),
     );

@@ -1,15 +1,52 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/app_theme.dart';
+import 'privacy_button.dart';
+
+/// Disposes a controller of a dialog or sheet once its closing animation is
+/// over.
+///
+/// `await showDialog(...)` returns as soon as the dialog is popped, but the
+/// dialog is still built for a few frames while it fades out. Disposing its
+/// text controllers right away makes those frames fail with "A
+/// TextEditingController was used after being disposed". Waiting 400 ms of
+/// frames covers every route transition in the app.
+void disposeAfterClose(ChangeNotifier notifier) {
+  const delay = Duration(milliseconds: 400);
+  Duration? start;
+  void check(Duration stamp) {
+    start ??= stamp;
+    if (stamp - start! >= delay) {
+      notifier.dispose();
+    } else {
+      SchedulerBinding.instance.scheduleFrameCallback(check);
+    }
+  }
+
+  SchedulerBinding.instance.scheduleFrameCallback(check);
+}
 
 /// Standard currency of the signed-in user, used when [money] gets none.
 String moneyCurrency = 'EUR';
 
-String money(num value, {String? currency}) => NumberFormat.simpleCurrency(
-  locale: 'de_DE',
-  name: currency ?? moneyCurrency,
-).format(value);
+/// Privat-Modus: every amount formatted by [money] shows as "•••• €".
+/// Set from `privacyModeProvider` by the app root, which rebuilds the tree.
+bool hideAmounts = false;
+
+/// One formatter per currency; building one parses locale data, and lists
+/// format thousands of amounts per frame.
+final _moneyFormats = <String, NumberFormat>{};
+
+String money(num value, {String? currency}) {
+  final name = currency ?? moneyCurrency;
+  final format = _moneyFormats.putIfAbsent(
+    name,
+    () => NumberFormat.simpleCurrency(locale: 'de_DE', name: name),
+  );
+  return hideAmounts ? '•••• ${format.currencySymbol}' : format.format(value);
+}
 
 /// A quantity with every decimal that matters (fractions of savings-plan
 /// shares included), without trailing zeros: 0,1234 · 12 · 1.000,5.
@@ -301,13 +338,23 @@ class PageHeader extends StatelessWidget {
       fontWeight: FontWeight.w800,
       fontSize: compact ? 24 : 28,
     );
-    final text = titleSingleLine
+    // Phones have no sidebar with the eye: every page offers it here.
+    final showPrivacy = MediaQuery.sizeOf(context).width < 900;
+    final titleText = titleSingleLine
         ? FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(title, maxLines: 1, softWrap: false, style: style),
           )
         : Text(title, style: style);
+    final text = showPrivacy
+        ? Row(
+            children: [
+              Expanded(child: titleText),
+              const PrivacyButton(),
+            ],
+          )
+        : titleText;
     return Padding(
       padding: EdgeInsets.fromLTRB(4, compact ? 4 : 8, 4, compact ? 16 : 20),
       // Icon actions stay beside the title, wider ones move below on phones.
@@ -644,4 +691,22 @@ Future<bool> confirmDelete(
         ),
       ) ??
       false;
+}
+
+/// An exchange rate for an input field: up to 6 decimals, no trailing zeros.
+String rateText(double rate) => rate
+    .toStringAsFixed(6)
+    .replaceFirst(RegExp(r'0+$'), '')
+    .replaceFirst(RegExp(r'\.$'), '');
+
+/// An amount per share with every decimal that matters (at least 2, up to
+/// 6): 0,2715 $ · 1,50 €. Respects the Privat-Modus.
+String perShareMoney(num value, {String? currency}) {
+  final name = currency ?? moneyCurrency;
+  final symbol = NumberFormat.simpleCurrency(
+    locale: 'de_DE',
+    name: name,
+  ).currencySymbol;
+  if (hideAmounts) return '•••• $symbol';
+  return '${NumberFormat('#,##0.00####', 'de_DE').format(value)} $symbol';
 }

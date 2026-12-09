@@ -11,9 +11,11 @@ import 'package:wealthflow_core/database/app_database.dart';
 import 'package:wealthflow_core/finance/currencies.dart';
 import 'package:wealthflow_core/security/data_cipher.dart';
 
+import '../../app/design.dart';
 import '../auth/auth_controller.dart';
 import 'server_section.dart';
 import '../../core/providers.dart';
+import '../../core/security/device_security.dart';
 import '../../core/storage/data_export.dart';
 import '../../core/storage/import_preview.dart';
 import '../../core/widgets/common_widgets.dart';
@@ -76,12 +78,42 @@ class SettingsPage extends ConsumerWidget {
                     secondary: const Icon(Icons.lock_outline_rounded),
                     title: const Text('App-Sperre mit PIN'),
                     subtitle: const Text(
-                      'Beim Öffnen und nach 30 Sekunden im Hintergrund wird die PIN abgefragt.',
+                      'Beim Öffnen und nach der Sperrzeit im Hintergrund wird die PIN abgefragt.',
                     ),
                     value: appPinSet,
                     onChanged: (enable) =>
                         _toggleAppLock(context, ref, user.id, enable),
                   ),
+                  if (appPinSet)
+                    _DropdownTile(
+                      icon: Icons.timer_outlined,
+                      title: 'Sperrzeit im Hintergrund',
+                      value:
+                          (ref.watch(lockDelayProvider).valueOrNull ??
+                                  defaultLockDelay)
+                              .inSeconds
+                              .toString(),
+                      values: {
+                        for (final entry in lockDelayChoices.entries)
+                          entry.key.inSeconds.toString(): entry.value,
+                      },
+                      onChanged: (value) => setLockDelay(
+                        ref,
+                        Duration(seconds: int.parse(value)),
+                      ),
+                    ),
+                  if (screenProtectionSupported)
+                    SwitchListTile(
+                      secondary: const Icon(Icons.screenshot_monitor_outlined),
+                      title: const Text('Bildschirmschutz'),
+                      subtitle: const Text(
+                        'Keine Screenshots und leere Vorschau beim App-Wechsel.',
+                      ),
+                      value:
+                          ref.watch(screenProtectionProvider).valueOrNull ??
+                          true,
+                      onChanged: (value) => setScreenProtection(ref, value),
+                    ),
                 ],
               ),
               const SizedBox(height: 16),
@@ -90,13 +122,12 @@ class SettingsPage extends ConsumerWidget {
                 icon: Icons.palette_rounded,
                 children: [
                   _DropdownTile(
-                    icon: Icons.brightness_6_rounded,
-                    title: 'Farbschema',
-                    value: preference.themeMode,
-                    values: const {
-                      'system': 'System',
-                      'light': 'Hell',
-                      'dark': 'Dunkel',
+                    icon: Icons.palette_outlined,
+                    title: 'Design',
+                    value: DesignChoice.parse(preference.themeMode).storedValue,
+                    values: {
+                      for (final choice in DesignChoice.all)
+                        choice.storedValue: choice.label,
                     },
                     onChanged: (value) =>
                         _savePreference(ref, preference, themeMode: value),
@@ -626,8 +657,8 @@ class SettingsPage extends ConsumerWidget {
         ],
       ),
     );
-    pin.dispose();
-    repeat.dispose();
+    disposeAfterClose(pin);
+    disposeAfterClose(repeat);
     return result;
   }
 
@@ -769,8 +800,8 @@ class SettingsPage extends ConsumerWidget {
         ],
       ),
     );
-    password.dispose();
-    repeat.dispose();
+    disposeAfterClose(password);
+    disposeAfterClose(repeat);
     return result;
   }
 
@@ -862,9 +893,9 @@ class SettingsPage extends ConsumerWidget {
         );
       }
     }
-    current.dispose();
-    replacement.dispose();
-    confirm.dispose();
+    disposeAfterClose(current);
+    disposeAfterClose(replacement);
+    disposeAfterClose(confirm);
   }
 }
 

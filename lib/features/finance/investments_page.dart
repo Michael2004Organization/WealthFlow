@@ -1,4 +1,5 @@
 import 'allocation_card.dart';
+import 'broker_import_dialog.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,8 +10,13 @@ import 'package:wealthflow_core/database/app_database.dart';
 import 'package:wealthflow_core/finance/account_balance_math.dart';
 import 'package:wealthflow_core/finance/amount_input.dart';
 import 'package:wealthflow_core/finance/currencies.dart';
+import 'package:wealthflow_core/finance/dividend_math.dart' show roundCents;
+import 'package:wealthflow_core/finance/currency_conversion.dart';
+import 'package:wealthflow_core/finance/exchange_rate_defaults.dart';
+import 'package:wealthflow_core/finance/withholding_tax_defaults.dart';
 import 'package:wealthflow_core/finance/portfolio_master_data.dart';
 import 'package:wealthflow_core/finance/portfolio_tax_summary.dart';
+import 'package:wealthflow_core/finance/sale_tax.dart';
 
 import '../../app/app_theme.dart';
 import '../../core/providers.dart';
@@ -127,9 +133,22 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                           _editDefaultInvestmentFee(context, ref, preference),
                         'rates' => _showExchangeRates(context, ref),
                         'converter' => _showCurrencyConverter(context, ref),
+                        'import' when selectedAccountId != null =>
+                          startBrokerImport(
+                            context,
+                            ref,
+                            accountId: selectedAccountId,
+                          ),
                         _ => Future<void>.value(),
                       },
                       itemBuilder: (_) => const [
+                        PopupMenuItem(
+                          value: 'import',
+                          child: ListTile(
+                            leading: Icon(Icons.upload_file_rounded),
+                            title: Text('Trade Republic importieren (CSV)'),
+                          ),
+                        ),
                         PopupMenuItem(
                           value: 'activity',
                           child: ListTile(
@@ -353,6 +372,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                       includePhysicalAssets:
                           preference?.includePhysicalAssetsInTaxAllowance ??
                           false,
+                      converter: ref.watch(currencyConverterProvider),
                       through: DateTime.now(),
                     );
                     final taxEvents = calculatePortfolioTaxEvents(
@@ -365,6 +385,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                       includePhysicalAssets:
                           preference?.includePhysicalAssetsInTaxAllowance ??
                           false,
+                      converter: ref.watch(currencyConverterProvider),
                       through: DateTime.now(),
                     );
                     return ListView(

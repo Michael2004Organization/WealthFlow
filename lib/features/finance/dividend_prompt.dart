@@ -10,6 +10,7 @@ import '../../app/app_theme.dart';
 import '../../core/providers.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/save_feedback.dart';
+import 'dividend_tax_breakdown.dart';
 
 String _autoBookKey(String userId) => 'dividends.autoBook.$userId';
 
@@ -283,7 +284,37 @@ Future<void> showDividendReceiptDialog(
                       ? 'Bitte einen positiven Betrag eingeben.'
                       : null,
                 ),
-                const SizedBox(height: 12),
+                Theme(
+                  data: Theme.of(
+                    context,
+                  ).copyWith(dividerColor: Colors.transparent),
+                  child: ExpansionTile(
+                    key: const Key('dividend-breakdown'),
+                    tilePadding: EdgeInsets.zero,
+                    childrenPadding: const EdgeInsets.only(bottom: 8),
+                    title: Text(
+                      'Brutto ${money(payment.tax.gross, currency: payment.accountCurrency)}'
+                      ' · Steuern ${money(payment.tax.totalTax, currency: payment.accountCurrency)}',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    children: [
+                      DividendTaxBreakdown(
+                        tax: payment.tax,
+                        sourceCurrency: payment.sourceCurrency,
+                        accountCurrency: payment.accountCurrency,
+                        exchangeRate: payment.exchangeRate <= 0
+                            ? 1
+                            : payment.exchangeRate,
+                        withholdingTaxRate: payment.withholdingTaxRate,
+                        country: payment.investment.country,
+                        shares: payment.shares,
+                        amountPerShare: payment.amountPerShare,
+                        dense: true,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 4),
                 SearchableDropdownButtonFormField<String>(
                   initialValue: accountId,
                   isExpanded: true,
@@ -341,7 +372,7 @@ Future<void> showDividendReceiptDialog(
     ),
   );
   final value = parseAmount(amount.text) ?? 0;
-  amount.dispose();
+  disposeAfterClose(amount);
   if (confirmed != true || accountId == null || !context.mounted) return;
   final database = ref.read(databaseProvider);
   final messenger = ScaffoldMessenger.of(context);
@@ -371,4 +402,27 @@ Future<void> showDividendReceiptDialog(
       ),
     ),
   );
+}
+
+String _goalKey(String userId) => 'dividends.monthlyGoal.$userId';
+
+/// Monthly dividend goal after taxes, e.g. 100 €; null when none is set.
+/// Kept per device, like the automatic booking.
+final dividendGoalProvider = FutureProvider<double?>((ref) async {
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) return null;
+  final preferences = await SharedPreferences.getInstance();
+  return preferences.getDouble(_goalKey(userId));
+});
+
+Future<void> setDividendGoal(WidgetRef ref, double? goal) async {
+  final userId = ref.read(currentUserIdProvider);
+  if (userId == null) return;
+  final preferences = await SharedPreferences.getInstance();
+  if (goal == null || goal <= 0) {
+    await preferences.remove(_goalKey(userId));
+  } else {
+    await preferences.setDouble(_goalKey(userId), goal);
+  }
+  ref.invalidate(dividendGoalProvider);
 }

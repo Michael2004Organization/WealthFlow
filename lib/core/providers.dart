@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wealthflow_core/database/app_database.dart';
 import 'package:wealthflow_core/finance/currency_conversion.dart';
 
+import '../app/design.dart';
 import '../features/auth/auth_controller.dart';
 import 'database/app_connection.dart';
 import 'notifications/notification_service.dart';
@@ -20,6 +21,8 @@ export 'package:wealthflow_core/database/app_database.dart'
         DataTransferQueries,
         DividendReceiptQueries,
         HouseholdQueries,
+        MasterDataQueries,
+        MasterDataUsage,
         PortfolioQueries,
         PreferenceQueries,
         StandingOrderQueries;
@@ -107,13 +110,6 @@ final allInvestmentsProvider = StreamProvider<List<Investment>>((ref) {
       : ref.watch(databaseProvider).watchAllInvestments(userId);
 });
 
-final deletedInvestmentsProvider = StreamProvider<List<Investment>>((ref) {
-  final userId = ref.watch(currentUserIdProvider);
-  return userId == null
-      ? Stream.value(const <Investment>[])
-      : ref.watch(databaseProvider).watchDeletedInvestments(userId);
-});
-
 final investmentPurchasesProvider = StreamProvider<List<InvestmentPurchase>>((
   ref,
 ) {
@@ -151,15 +147,6 @@ final allPhysicalAssetsProvider = StreamProvider<List<PhysicalAsset>>((ref) {
   return userId == null
       ? Stream.value(const <PhysicalAsset>[])
       : ref.watch(databaseProvider).watchAllPhysicalAssets(userId);
-});
-
-final deletedPhysicalAssetsProvider = StreamProvider<List<PhysicalAsset>>((
-  ref,
-) {
-  final userId = ref.watch(currentUserIdProvider);
-  return userId == null
-      ? Stream.value(const <PhysicalAsset>[])
-      : ref.watch(databaseProvider).watchDeletedPhysicalAssets(userId);
 });
 
 final dividendSchedulesProvider = StreamProvider<List<DividendSchedule>>((ref) {
@@ -284,16 +271,42 @@ final isAdminProvider = Provider<bool>(
   (ref) => ref.watch(currentRoleProvider) == 'admin',
 );
 
-final themeModeProvider = Provider<ThemeMode>((ref) {
+/// The chosen design and brightness, read from the `themeMode` preference.
+final designChoiceProvider = Provider<DesignChoice>((ref) {
   final preference = ref.watch(preferencesProvider).valueOrNull;
-  return switch (preference?.themeMode) {
-    'light' => ThemeMode.light,
-    'dark' => ThemeMode.dark,
-    _ => ThemeMode.system,
-  };
+  return DesignChoice.parse(preference?.themeMode);
 });
 
-final shellIndexProvider = StateProvider<int>((_) => 0);
+final designProvider = Provider<AppDesign>(
+  (ref) => ref.watch(designChoiceProvider).design,
+);
+
+final themeModeProvider = Provider<ThemeMode>(
+  (ref) => ref.watch(designChoiceProvider).mode,
+);
+
+/// Stores [choice] for the signed-in user.
+Future<void> saveDesignChoice(WidgetRef ref, DesignChoice choice) async {
+  final userId = ref.read(currentUserIdProvider);
+  if (userId == null) return;
+  await ref.read(databaseProvider).setThemeMode(userId, choice.storedValue);
+}
+
+/// Shell pages in [IndexedStack] order.
+abstract final class ShellPage {
+  static const cockpit = 0;
+  static const assets = 1;
+  static const household = 2;
+  static const statistics = 3;
+  static const calculators = 4;
+  static const vehicles = 5;
+  static const more = 6;
+
+  /// Pages that phones open from "Mehr".
+  static const tools = [statistics, calculators, vehicles];
+}
+
+final shellIndexProvider = StateProvider<int>((_) => ShellPage.cockpit);
 
 /// Keeps nested destinations addressable while their pages stay alive inside
 /// the shell's [IndexedStack].
@@ -302,19 +315,19 @@ final moreDestinationProvider = StateProvider<String?>((_) => null);
 
 void openFinance(WidgetRef ref, int tab) {
   ref.read(financeTabProvider.notifier).state = tab;
-  ref.read(shellIndexProvider.notifier).state = 1;
+  ref.read(shellIndexProvider.notifier).state = ShellPage.assets;
 }
 
 void openMore(WidgetRef ref, String destination) {
   ref.read(moreDestinationProvider.notifier).state = destination;
-  ref.read(shellIndexProvider.notifier).state = 6;
+  ref.read(shellIndexProvider.notifier).state = ShellPage.more;
 }
 
 void selectShellDestination(WidgetRef ref, int destination) {
-  if (destination == 1) {
+  if (destination == ShellPage.assets) {
     ref.read(financeTabProvider.notifier).state = 0;
   }
-  if (destination == 6) {
+  if (destination == ShellPage.more) {
     ref.read(moreDestinationProvider.notifier).state = null;
   }
   ref.read(shellIndexProvider.notifier).state = destination;
@@ -343,3 +356,19 @@ final appPinProvider = FutureProvider<({String hash, String salt})?>((ref) {
       ? Future.value(null)
       : ref.watch(secureSessionStoreProvider).readAppPin(userId);
 });
+
+/// Privat-Modus: hides amounts in the whole app (bus, office, screen
+/// sharing). Kept in memory only, so the app starts with amounts visible.
+final privacyModeProvider = StateProvider<bool>((_) => false);
+
+void togglePrivacyMode(WidgetRef ref) =>
+    ref.read(privacyModeProvider.notifier).update((hidden) => !hidden);
+
+/// Papierkorb: bookings deleted in the last 30 days.
+final deletedLedgerEntriesProvider =
+    StreamProvider.autoDispose<List<LedgerEntry>>((ref) {
+      final userId = ref.watch(currentUserIdProvider);
+      return userId == null
+          ? Stream.value(const <LedgerEntry>[])
+          : ref.watch(databaseProvider).watchDeletedLedgerEntries(userId);
+    });
