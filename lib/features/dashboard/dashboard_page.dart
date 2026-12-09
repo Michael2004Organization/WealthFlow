@@ -23,7 +23,6 @@ import '../household/budgets_page.dart';
 import '../household/standing_orders_page.dart';
 import '../search/search_page.dart';
 import '../../core/widgets/common_widgets.dart';
-import '../../core/widgets/privacy_button.dart';
 import '../../core/widgets/design_switcher.dart';
 part 'dashboard_cards.dart';
 part 'dashboard_charts.dart';
@@ -381,7 +380,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                         tooltip: 'Suchen',
                       ),
                     if (width < desktopBreakpoint) const DesignSwitcher(),
-                    if (width < desktopBreakpoint) const PrivacyButton(),
                     _MonthSwitcher(
                       month: _selectedMonth,
                       onChanged: (value) =>

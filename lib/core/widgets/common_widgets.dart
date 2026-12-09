@@ -3,6 +3,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/app_theme.dart';
+import 'privacy_button.dart';
 
 /// Disposes a controller of a dialog or sheet once its closing animation is
 /// over.
@@ -337,13 +338,23 @@ class PageHeader extends StatelessWidget {
       fontWeight: FontWeight.w800,
       fontSize: compact ? 24 : 28,
     );
-    final text = titleSingleLine
+    // Phones have no sidebar with the eye: every page offers it here.
+    final showPrivacy = MediaQuery.sizeOf(context).width < 900;
+    final titleText = titleSingleLine
         ? FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(title, maxLines: 1, softWrap: false, style: style),
           )
         : Text(title, style: style);
+    final text = showPrivacy
+        ? Row(
+            children: [
+              Expanded(child: titleText),
+              const PrivacyButton(),
+            ],
+          )
+        : titleText;
     return Padding(
       padding: EdgeInsets.fromLTRB(4, compact ? 4 : 8, 4, compact ? 16 : 20),
       // Icon actions stay beside the title, wider ones move below on phones.
