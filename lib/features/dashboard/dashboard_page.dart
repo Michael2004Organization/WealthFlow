@@ -6,7 +6,9 @@ import 'package:wealthflow_core/database/app_database.dart';
 import 'package:wealthflow_core/finance/account_balance_math.dart';
 import 'package:wealthflow_core/finance/budget_period.dart';
 import 'package:wealthflow_core/finance/category_budget.dart';
+import 'package:wealthflow_core/finance/allowance_harvest.dart';
 import 'package:wealthflow_core/finance/dividend_projection.dart';
+import 'package:wealthflow_core/finance/month_review.dart';
 import 'package:wealthflow_core/finance/free_to_spend.dart';
 import 'package:wealthflow_core/finance/portfolio_tax_summary.dart';
 
@@ -18,9 +20,11 @@ import '../../core/providers.dart';
 import '../../core/security/device_security.dart';
 import '../finance/allocation_card.dart';
 import 'cockpit.dart';
+import 'insight_cards.dart';
 import '../finance/dividend_prompt.dart';
 import '../household/budgets_page.dart';
 import '../household/standing_orders_page.dart';
+import '../household/subscriptions_page.dart';
 import '../search/search_page.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/design_switcher.dart';
@@ -403,6 +407,48 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                 DividendPromptCard(pending: pendingPayouts),
                 const SizedBox(height: 16),
               ],
+              if (now.day <= 7)
+                MonthReviewCard(
+                  review: reviewMonth(
+                    entries,
+                    DateTime(now.year, now.month - 1),
+                  ),
+                ),
+              DividendsThisMonthCard(
+                today: now,
+                payments: [
+                  for (final payment in projectionFor(now.year))
+                    if (payment.date.month == now.month) payment,
+                ],
+                received: {
+                  for (final receipt in receipts ?? const <DividendReceipt>[])
+                    if (receipt.deletedAt == null) receipt.id,
+                },
+              ),
+              if (now.month >= 11)
+                Builder(
+                  builder: (context) {
+                    final remaining = calculatePortfolioTaxYear(
+                      year: now.year,
+                      allowance: taxAllowance,
+                      investments: investments,
+                      schedules: schedules,
+                      sales: sales,
+                      purchases: purchases,
+                      through: now,
+                      converter: converter,
+                    ).allowanceRemaining;
+                    return AllowanceHarvestCard(
+                      today: now,
+                      remaining: remaining,
+                      candidates: allowanceHarvest(
+                        investments,
+                        remaining,
+                        converter,
+                      ),
+                    );
+                  },
+                ),
               // Bento and Terminal show all of this inside the cockpit; the
               // classic design keeps its familiar cards below.
               if (design == AppDesign.classic)
@@ -472,14 +518,8 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                   initialValue: _sortMode,
                   onSelected: _setSortMode,
                   itemBuilder: (_) => const [
-                    PopupMenuItem(
-                      value: 'default',
-                      child: Text('Standard'),
-                    ),
-                    PopupMenuItem(
-                      value: 'custom',
-                      child: Text('Eigene'),
-                    ),
+                    PopupMenuItem(value: 'default', child: Text('Standard')),
+                    PopupMenuItem(value: 'custom', child: Text('Eigene')),
                     PopupMenuItem(
                       value: 'alphabetical',
                       child: Text('Alphabetisch'),
@@ -780,6 +820,14 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
             'Budget ${progress.budget.category} überzogen',
             (ref) => openMore(ref, 'budgets'),
           ),
+      for (final item in recentPriceIncreases(
+        ref.watch(subscriptionsProvider),
+        now,
+      ))
+        CockpitReview(
+          '${item.merchant} teurer: +${money(item.priceChange)}',
+          (ref) => openMore(ref, 'subscriptions'),
+        ),
       for (final (:order, :date) in upcomingOrders)
         if (order.kind != 'income' &&
             date.difference(now) <= const Duration(days: 3))

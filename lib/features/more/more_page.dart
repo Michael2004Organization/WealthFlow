@@ -6,6 +6,7 @@ import '../../core/providers.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../household/budgets_page.dart';
 import '../household/standing_orders_page.dart';
+import '../household/subscriptions_page.dart';
 import '../reminders/reminders_page.dart';
 import '../search/search_page.dart';
 import '../settings/settings_page.dart';
@@ -69,6 +70,13 @@ class _MorePageState extends ConsumerState<MorePage> {
       'Monatliche Grenzen je Kategorie',
       Icons.donut_large_rounded,
       BudgetsPage(),
+    ),
+    _MoreDestination(
+      'subscriptions',
+      'Abos & Verträge',
+      'Was regelmäßig abgeht und wer teurer wurde',
+      Icons.autorenew_rounded,
+      SubscriptionsPage(),
     ),
     _MoreDestination(
       'standingOrders',
@@ -196,15 +204,9 @@ class _MorePageState extends ConsumerState<MorePage> {
                     _persistLayout();
                   },
                   itemBuilder: (_) => const [
-                    PopupMenuItem(
-                      value: 'default',
-                      child: Text('Standard'),
-                    ),
+                    PopupMenuItem(value: 'default', child: Text('Standard')),
                     PopupMenuItem(value: 'name', child: Text('Alphabetisch')),
-                    PopupMenuItem(
-                      value: 'custom',
-                      child: Text('Eigene'),
-                    ),
+                    PopupMenuItem(value: 'custom', child: Text('Eigene')),
                   ],
                 ),
               ),

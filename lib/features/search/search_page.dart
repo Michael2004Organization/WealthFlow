@@ -477,6 +477,12 @@ final _commandList = <_Command>[
   ),
   _more('Budgets', Icons.donut_large_rounded, 'budgets', 'grenzen'),
   _more(
+    'Abos & Verträge',
+    Icons.autorenew_rounded,
+    'subscriptions',
+    'abo abos vertrag verträge netflix spotify wiederkehrend',
+  ),
+  _more(
     'Daueraufträge',
     Icons.event_repeat_rounded,
     'standingOrders',
