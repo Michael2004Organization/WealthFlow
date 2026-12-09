@@ -136,18 +136,15 @@ class _StatisticsPageState extends ConsumerState<StatisticsPage> {
                     initialValue: _sortMode,
                     isExpanded: true,
                     decoration: const InputDecoration(
-                      labelText: 'Blöcke sortieren',
+                      labelText: 'Reihenfolge',
                       prefixIcon: Icon(Icons.sort_rounded),
                     ),
                     items: const [
                       DropdownMenuItem(
                         value: 'default',
-                        child: Text('Standardreihenfolge'),
+                        child: Text('Standard'),
                       ),
-                      DropdownMenuItem(
-                        value: 'custom',
-                        child: Text('Eigene Reihenfolge'),
-                      ),
+                      DropdownMenuItem(value: 'custom', child: Text('Eigene')),
                       DropdownMenuItem(
                         value: 'alphabetical',
                         child: Text('Alphabetisch'),
@@ -276,36 +273,42 @@ class _StatisticsPageState extends ConsumerState<StatisticsPage> {
                         setState(() => _periodMode = value ?? 'month'),
                   ),
                 ),
-                if (_periodMode != 'custom') ...[
-                  IconButton(
-                    tooltip: 'Vorheriger Zeitraum',
-                    onPressed: () => setState(
-                      () => _periodAnchor = _periodMode == 'year'
-                          ? DateTime(_periodAnchor.year - 1)
-                          : DateTime(
-                              _periodAnchor.year,
-                              _periodAnchor.month - 1,
-                            ),
-                    ),
-                    icon: const Icon(Icons.chevron_left_rounded),
-                  ),
-                  Text(
-                    label,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  IconButton(
-                    tooltip: 'Nächster Zeitraum',
-                    onPressed: () => setState(
-                      () => _periodAnchor = _periodMode == 'year'
-                          ? DateTime(_periodAnchor.year + 1)
-                          : DateTime(
-                              _periodAnchor.year,
-                              _periodAnchor.month + 1,
-                            ),
-                    ),
-                    icon: const Icon(Icons.chevron_right_rounded),
-                  ),
-                ] else
+                if (_periodMode != 'custom')
+                  // Kept together so "‹ Dezember 2026 ›" never splits.
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Vorheriger Zeitraum',
+                        onPressed: () => setState(
+                          () => _periodAnchor = _periodMode == 'year'
+                              ? DateTime(_periodAnchor.year - 1)
+                              : DateTime(
+                                  _periodAnchor.year,
+                                  _periodAnchor.month - 1,
+                                ),
+                        ),
+                        icon: const Icon(Icons.chevron_left_rounded),
+                      ),
+                      Text(
+                        label,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      IconButton(
+                        tooltip: 'Nächster Zeitraum',
+                        onPressed: () => setState(
+                          () => _periodAnchor = _periodMode == 'year'
+                              ? DateTime(_periodAnchor.year + 1)
+                              : DateTime(
+                                  _periodAnchor.year,
+                                  _periodAnchor.month + 1,
+                                ),
+                        ),
+                        icon: const Icon(Icons.chevron_right_rounded),
+                      ),
+                    ],
+                  )
+                else
                   OutlinedButton.icon(
                     onPressed: _pickCustomPeriod,
                     icon: const Icon(Icons.date_range_rounded),
@@ -582,56 +585,86 @@ class _AccountsChart extends StatelessWidget {
   const _AccountsChart({required this.accounts, required this.converter});
   final List<Account> accounts;
   final CurrencyConverter converter;
+
   @override
-  Widget build(BuildContext context) => _ChartCard(
-    title: 'Kontostände',
-    details: SizedBox(
-      height: 110,
-      child: ListView(
-        children: [
-          for (final account in accounts)
-            ListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              title: Text(account.label),
-              trailing: Text(
-                money(account.balance, currency: account.currency),
-                style: const TextStyle(fontWeight: FontWeight.w800),
+  Widget build(BuildContext context) {
+    final colors = WealthColors.of(context);
+    double value(Account account) =>
+        converter.toBase(account.balance, account.currency);
+    // A pie can only show what is there; accounts in the minus are named
+    // below it instead of appearing as a large slice.
+    final positive = accounts.where((account) => value(account) > 0).toList();
+    final negative = accounts.where((account) => value(account) < 0).toList();
+    final total = positive.fold<double>(0, (sum, item) => sum + value(item));
+    return _ChartCard(
+      title: 'Kontostände',
+      details: SizedBox(
+        height: 110,
+        child: ListView(
+          children: [
+            for (final account in accounts)
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text(account.label),
+                trailing: Text(
+                  money(account.balance, currency: account.currency),
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
-    ),
-    child: accounts.isEmpty
-        ? const Center(child: Text('Noch keine Kontodaten'))
-        : PieChart(
-            PieChartData(
-              centerSpaceRadius: 52,
-              sections: [
-                for (var index = 0; index < accounts.length; index++)
-                  PieChartSectionData(
-                    value: converter
-                        .toBase(
-                          accounts[index].balance,
-                          accounts[index].currency,
+      child: accounts.isEmpty
+          ? const Center(child: Text('Noch keine Kontodaten'))
+          : Column(
+              children: [
+                Expanded(
+                  child: positive.isEmpty
+                      ? Center(
+                          child: Text(
+                            'Kein Konto im Plus',
+                            style: TextStyle(color: colors.muted),
+                          ),
                         )
-                        .abs(),
-                    title:
-                        '${accounts[index].label}\n${money(accounts[index].balance, currency: accounts[index].currency)}',
-                    radius: 62,
-                    color: WealthColors.of(
-                      context,
-                    ).chart[index % WealthColors.of(context).chart.length],
-                    titleStyle: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
+                      : PieChart(
+                          PieChartData(
+                            centerSpaceRadius: 52,
+                            sections: [
+                              for (final (index, account) in positive.indexed)
+                                PieChartSectionData(
+                                  value: value(account),
+                                  // Small slices stay unlabeled; the list
+                                  // below the chart has every amount.
+                                  title: value(account) / total >= .12
+                                      ? account.label
+                                      : '',
+                                  radius: 62,
+                                  color:
+                                      colors.chart[index % colors.chart.length],
+                                  titleStyle: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                ),
+                if (negative.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      'Im Minus: ${negative.map((account) => '${account.label} ${money(account.balance, currency: account.currency)}').join(' · ')}',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12, color: colors.expense),
                     ),
                   ),
               ],
             ),
-          ),
-  );
+    );
+  }
 }
 
 class _PortfolioChart extends ConsumerWidget {
@@ -861,16 +894,24 @@ class _CashflowChartState extends State<_CashflowChart> {
         children: [
           Row(
             children: [
-              _LegendDot(
-                color: WealthColors.of(context).income,
-                label: 'Einnahmen',
+              // Legends wrap on narrow phones instead of overflowing.
+              Expanded(
+                child: Wrap(
+                  spacing: 18,
+                  runSpacing: 4,
+                  children: [
+                    _LegendDot(
+                      color: WealthColors.of(context).income,
+                      label: 'Einnahmen',
+                    ),
+                    _LegendDot(
+                      color: WealthColors.of(context).expense,
+                      label: 'Ausgaben',
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(width: 18),
-              _LegendDot(
-                color: WealthColors.of(context).expense,
-                label: 'Ausgaben',
-              ),
-              const Spacer(),
+              const SizedBox(width: 8),
               SizedBox(
                 width: 116,
                 child: SearchableDropdownButtonFormField<int>(

@@ -42,7 +42,15 @@ class DesignSwitcher extends ConsumerWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Design: ${current.label}',
+                      // Short enough for the sidebar; the menu has the rest.
+                      switch (current.design) {
+                        AppDesign.classic => switch (current.mode) {
+                          ThemeMode.light => 'Hell',
+                          ThemeMode.dark => 'Dunkel',
+                          ThemeMode.system => 'Automatisch',
+                        },
+                        _ => current.design.label,
+                      },
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: scheme.onSurfaceVariant),

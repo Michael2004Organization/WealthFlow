@@ -390,10 +390,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                   ],
                 ),
               ),
-              if (pendingPayouts.isNotEmpty) ...[
-                DividendPromptCard(pending: pendingPayouts),
-                const SizedBox(height: 16),
-              ],
               if (_showLightDesignHint) ...[
                 _LightDesignHint(
                   onTry: () => _answerLightDesignHint(tryIt: true),
@@ -403,6 +399,12 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
               ],
               Cockpit(data: cockpit),
               const SizedBox(height: 16),
+              // Below the main figures: answering it is a task, not the first
+              // thing to read. "Zu prüfen" in the cockpit points here.
+              if (pendingPayouts.isNotEmpty) ...[
+                DividendPromptCard(pending: pendingPayouts),
+                const SizedBox(height: 16),
+              ],
               // Bento and Terminal show all of this inside the cockpit; the
               // classic design keeps its familiar cards below.
               if (design == AppDesign.classic)
@@ -772,6 +774,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
               ? 'Dividende bestätigen'
               : '$pendingPayouts Dividenden bestätigen',
           (ref) => openFinance(ref, 2),
+          count: pendingPayouts,
         ),
       for (final progress in budgetProgress)
         if (progress.ratio > 1)

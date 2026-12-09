@@ -78,9 +78,12 @@ class CockpitData {
 }
 
 class CockpitReview {
-  const CockpitReview(this.label, this.onOpen);
+  const CockpitReview(this.label, this.onOpen, {this.count = 1});
 
   final String label;
+
+  /// How many things this line stands for, e.g. 2 dividends.
+  final int count;
   final void Function(WidgetRef ref) onOpen;
 }
 
@@ -528,7 +531,7 @@ class _ReviewTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = WealthColors.of(context);
     final terminal = DesignStyle.of(context).design == AppDesign.terminal;
-    final count = data.review.length;
+    final count = data.review.fold<int>(0, (sum, item) => sum + item.count);
     return _Tile(
       color: count == 0 || terminal ? null : colors.expenseSoft,
       semanticLabel: 'Zu prüfen: $count',
@@ -1223,7 +1226,7 @@ class _TerminalCockpit extends ConsumerWidget {
         ),
         Text(
           security.lastBackup == null
-              ? 'sicherung –'
+              ? 'keine sicherung'
               : 'sicherung ${_shortDate(security.lastBackup!.toLocal())}',
           style: mono,
         ),

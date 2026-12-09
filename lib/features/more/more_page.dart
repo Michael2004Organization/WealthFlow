@@ -94,7 +94,7 @@ class _MorePageState extends ConsumerState<MorePage> {
     _MoreDestination(
       'masterData',
       'Stammdaten',
-      'Händler, Zahlungsarten und Vorschläge',
+      'Kategorien, Händler, Länder und Quellensteuer',
       Icons.list_alt_rounded,
       MasterDataPage(),
     ),

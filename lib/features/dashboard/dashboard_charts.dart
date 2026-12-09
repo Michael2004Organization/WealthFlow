@@ -306,9 +306,14 @@ class _NetWorthHeroState extends State<_NetWorthHero> {
     final from = months == null
         ? null
         : DateTime(now.year, now.month - months, now.day);
-    final visible = from == null
-        ? snapshots
-        : snapshots.where((item) => !item.capturedAt.isBefore(from)).toList();
+    // One point per day (the last one): several snapshots of one day would
+    // otherwise draw a vertical line instead of a history.
+    final byDay = <DateTime, NetWorthSnapshot>{
+      for (final item in snapshots)
+        if (from == null || !item.capturedAt.isBefore(from))
+          DateUtils.dateOnly(item.capturedAt.toLocal()): item,
+    };
+    final visible = byDay.values.toList();
     final primary = Theme.of(context).colorScheme.primary;
     final base = netWorth - (change ?? 0);
     final percent = change == null || base == 0 ? null : change / base * 100;

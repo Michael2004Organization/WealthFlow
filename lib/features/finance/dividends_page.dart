@@ -875,7 +875,13 @@ class _AnnualDividendChart extends StatelessWidget {
               showTitles: true,
               getTitlesWidget: (value, meta) => Padding(
                 padding: const EdgeInsets.only(top: 6),
-                child: Text(monthNames[value.toInt()].substring(0, 3)),
+                // Phones show "J F M …" so twelve labels fit side by side.
+                child: Text(
+                  MediaQuery.sizeOf(context).width < 600
+                      ? monthNames[value.toInt()].substring(0, 1)
+                      : monthNames[value.toInt()].substring(0, 3),
+                  style: const TextStyle(fontSize: 12),
+                ),
               ),
             ),
           ),
