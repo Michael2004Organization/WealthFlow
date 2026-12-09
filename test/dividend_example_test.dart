@@ -86,6 +86,11 @@ void main() {
     });
   });
 
+  test('built-in rates count as outdated after three months', () {
+    expect(exchangeRateDefaultsOutdated(DateTime(2027, 1, 15)), isFalse);
+    expect(exchangeRateDefaultsOutdated(DateTime(2027, 3, 15)), isTrue);
+  });
+
   test('every country currency of the defaults has a rate or is EUR', () {
     expect(defaultExchangeRate('CHF', 'EUR'), closeTo(1 / .920525, 1e-9));
     expect(defaultExchangeRate('USD', 'CHF'), closeTo(.920525 / 1.1094, 1e-9));

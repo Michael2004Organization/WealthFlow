@@ -6,6 +6,14 @@
 /// for the Taiwan dollar (TWD); it has no standard value.
 library;
 
+/// Last day of the averaging period of [ecbAverageRatesPerEuro].
+final exchangeRateDefaultsDate = DateTime(2026, 11, 26);
+
+/// Whether the built-in averages are older than three months on [today];
+/// then the app asks to check or set the rates.
+bool exchangeRateDefaultsOutdated(DateTime today) =>
+    today.difference(exchangeRateDefaultsDate).inDays > 92;
+
 const exchangeRateSource = 'EZB-Referenzkurse, Durchschnitt 26.10.–26.11.2026';
 
 const ecbAverageRatesPerEuro = <String, double>{

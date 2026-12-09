@@ -491,6 +491,18 @@ class _MasterDataPageState extends ConsumerState<MasterDataPage> {
                       ),
                     ),
                 ],
+                if (isCountry && exchangeRateDefaultsOutdated(DateTime.now()))
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                    child: _Banner(
+                      icon: Icons.update_rounded,
+                      text:
+                          'Die eingebauten EZB-Kurse sind älter als drei '
+                          'Monate ($exchangeRateSource). Länder ohne eigenen '
+                          'Kurs rechnen damit noch – prüfe die Kurse unter '
+                          'Depot → Wechselkurse oder aktualisiere die App.',
+                    ),
+                  ),
                 if (isCountry)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
@@ -1349,6 +1361,34 @@ class _AssetClassList extends StatelessWidget {
               trailing: const Icon(Icons.lock_outline_rounded, size: 18),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// A soft warning line, e.g. for outdated exchange rates.
+class _Banner extends StatelessWidget {
+  const _Banner({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = WealthColors.of(context);
+    return Material(
+      color: colors.expenseSoft,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: colors.expense),
+            const SizedBox(width: 10),
+            Expanded(child: Text(text)),
+          ],
+        ),
       ),
     );
   }
