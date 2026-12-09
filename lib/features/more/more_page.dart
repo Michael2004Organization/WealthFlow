@@ -188,7 +188,7 @@ class _MorePageState extends ConsumerState<MorePage> {
               PageHeader(
                 title: 'Mehr',
                 action: PopupMenuButton<String>(
-                  tooltip: 'Sortierung',
+                  tooltip: 'Reihenfolge',
                   icon: const Icon(Icons.sort_rounded),
                   initialValue: _sortMode,
                   onSelected: (value) {
@@ -198,12 +198,12 @@ class _MorePageState extends ConsumerState<MorePage> {
                   itemBuilder: (_) => const [
                     PopupMenuItem(
                       value: 'default',
-                      child: Text('Standardreihenfolge'),
+                      child: Text('Standard'),
                     ),
-                    PopupMenuItem(value: 'name', child: Text('Name A–Z')),
+                    PopupMenuItem(value: 'name', child: Text('Alphabetisch')),
                     PopupMenuItem(
                       value: 'custom',
-                      child: Text('Eigene Reihenfolge'),
+                      child: Text('Eigene'),
                     ),
                   ],
                 ),

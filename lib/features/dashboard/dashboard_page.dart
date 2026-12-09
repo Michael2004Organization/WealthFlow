@@ -467,18 +467,18 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
               SectionTitle(
                 'Kennzahlen',
                 action: PopupMenuButton<String>(
-                  tooltip: 'Kennzahlen sortieren',
+                  tooltip: 'Reihenfolge',
                   icon: const Icon(Icons.sort_rounded),
                   initialValue: _sortMode,
                   onSelected: _setSortMode,
                   itemBuilder: (_) => const [
                     PopupMenuItem(
                       value: 'default',
-                      child: Text('Standardreihenfolge'),
+                      child: Text('Standard'),
                     ),
                     PopupMenuItem(
                       value: 'custom',
-                      child: Text('Eigene Reihenfolge'),
+                      child: Text('Eigene'),
                     ),
                     PopupMenuItem(
                       value: 'alphabetical',
