@@ -493,7 +493,11 @@ Future<void> _editAdminCountryExchange(
           actorUserId: userId,
           country: country,
           currency: currency.text.trim().toUpperCase(),
-          exchangeRate: parseAmount(rate.text) ?? current?.exchangeRate ?? 1,
+          exchangeRate: orientedRate(
+            parseAmount(rate.text) ?? current?.exchangeRate ?? 1,
+            currency.text.trim(),
+            accountCurrency,
+          ),
         );
   }
   disposeAfterClose(currency);

@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import 'package:wealthflow_core/database/app_database.dart';
 import 'package:wealthflow_core/finance/amount_input.dart';
 import 'package:wealthflow_core/finance/currencies.dart';
+import 'package:wealthflow_core/finance/currency_conversion.dart';
 import 'package:wealthflow_core/finance/dividend_math.dart';
 import 'package:wealthflow_core/finance/dividend_projection.dart';
 import 'package:wealthflow_core/finance/portfolio_tax_summary.dart';

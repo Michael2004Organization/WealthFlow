@@ -306,7 +306,11 @@ class _ExchangeRateEditorRowState extends State<_ExchangeRateEditorRow> {
                   setState(() => _saving = true);
                   await widget.onSave(
                     currency: _currency.text.toUpperCase(),
-                    exchangeRate: parsed,
+                    exchangeRate: orientedRate(
+                      parsed,
+                      _currency.text,
+                      widget.baseCurrency,
+                    ),
                   );
                   if (mounted) setState(() => _saving = false);
                 },

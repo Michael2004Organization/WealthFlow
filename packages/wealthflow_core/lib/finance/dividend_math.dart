@@ -79,16 +79,17 @@ DividendTaxResult calculateGermanDividendTax({
   double partialExemption = 0,
   double churchTaxRate = 0,
 }) {
-  // Foreign withholding tax is deducted in the dividend currency before the
-  // payout is converted, as on a bank statement:
-  // 14.86 USD - 2.23 USD = 12.63 USD -> EUR.
+  // Foreign withholding tax is computed in the dividend currency; gross and
+  // tax are then each converted and rounded to cents, as on a bank
+  // statement: 14,90 USD / 1,1081 = 13,45 EUR, 2,24 USD / 1,1081 = 2,02 EUR,
+  // paid out 11,43 EUR (converting 12,66 USD at once would give 11,42).
   final rate = exchangeRate.clamp(0, double.infinity);
   final grossSource = _cents(grossAmount.clamp(0, double.infinity));
   final sourceRate = withholdingTaxRate.clamp(0, 100).toDouble();
   final withholdingTaxSource = _cents(grossSource * sourceRate / 100);
   final gross = _cents(grossSource * rate);
-  final afterWithholding = _cents((grossSource - withholdingTaxSource) * rate);
-  final withholdingTax = _cents(gross - afterWithholding);
+  final withholdingTax = _cents(withholdingTaxSource * rate);
+  final afterWithholding = _cents(gross - withholdingTax);
   final exempt = _cents(gross * partialExemption.clamp(0, 1));
   // The allowance is consumed by the taxable income; foreign withholding tax
   // does not reduce it.

@@ -287,7 +287,13 @@ Future<void> _showPurchaseEditor(
               purchasePrice: _parseNumber(price.text)!,
               quantity: _parseNumber(quantity.text)!,
               fees: _parseNumber(fee.text)!,
-              exchangeRate: foreign ? _parseNumber(rate.text) : null,
+              exchangeRate: foreign
+                  ? orientedRate(
+                      _parseNumber(rate.text)!,
+                      instrumentCurrency,
+                      accountCurrency,
+                    )
+                  : null,
             );
         if (investment != null) {
           await ref

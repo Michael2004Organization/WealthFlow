@@ -86,6 +86,42 @@ void main() {
     });
   });
 
+  test('statement 1 EUR = 1,1081 USD: 14,90 USD → 11,43 EUR like the bank', () {
+    final tax = calculateGermanDividendTax(
+      grossAmount: 14.90,
+      exchangeRate: 1 / 1.1081,
+      withholdingTaxRate: 15,
+      allowanceRemaining: 1000,
+    );
+    expect(tax.gross, 13.45);
+    expect(tax.withholdingTax, 2.02);
+    expect(tax.net, 11.43);
+  });
+
+  test('a rate typed the bank way round (1,1081 for USD) is turned', () {
+    // Stored as configured country rate and as rate on the payment.
+    final converter = CurrencyConverter.fromRates('EUR', [
+      CountryTaxRate(
+        country: 'USA',
+        withholdingTaxRate: 15,
+        currency: 'USD',
+        exchangeRate: 1.1081,
+        exchangeRateUpdatedAt: DateTime(2026, 12),
+        updatedAt: DateTime(2026, 12),
+      ),
+    ]);
+    expect(converter.rateOf('USD'), closeTo(1 / 1.1081, 1e-12));
+    expect(
+      converter.dividendRate(1.1081, 'USD', 'EUR'),
+      closeTo(1 / 1.1081, 1e-12),
+    );
+    expect(converter.dividendRate(.9024, 'USD', 'EUR'), .9024);
+    // 12,66 USD must never become 14,03 EUR.
+    expect(12.66 * converter.rateOf('USD'), lessThan(12));
+    // Without an ECB rate the value stays as entered.
+    expect(orientedRate(30, 'TWD', 'EUR'), 30);
+  });
+
   test('built-in rates count as outdated after three months', () {
     expect(exchangeRateDefaultsOutdated(DateTime(2027, 1, 15)), isFalse);
     expect(exchangeRateDefaultsOutdated(DateTime(2027, 3, 15)), isTrue);
