@@ -25,8 +25,9 @@ class TrashPage extends ConsumerWidget {
               const PageHeader(title: 'Papierkorb'),
               Text(
                 'Gelöschte Buchungen bleiben ${trashRetention.inDays} Tage '
-                'hier. Beim Wiederherstellen wird auch der Kontostand wieder '
-                'angepasst; Umbuchungen kommen mit beiden Seiten zurück.',
+                'hier, gelöschte Wertpapiere und Wertgegenstände bis du sie '
+                'wiederherstellst. Kontostände werden dabei wieder angepasst; '
+                'Umbuchungen kommen mit beiden Seiten zurück.',
                 style: TextStyle(color: WealthColors.of(context).muted),
               ),
               const SizedBox(height: 16),
@@ -39,21 +40,64 @@ class TrashPage extends ConsumerWidget {
                     error: error,
                   ),
                   data: (items) {
-                    final visible = _oneLegPerTransfer(items);
-                    if (visible.isEmpty) {
+                    final bookings = _oneLegPerTransfer(items);
+                    final investments = [
+                      for (final item
+                          in ref.watch(allInvestmentsProvider).valueOrNull ??
+                              const <Investment>[])
+                        if (item.deletedAt != null && item.quantity > 0) item,
+                    ];
+                    final assets = [
+                      for (final item
+                          in ref.watch(allPhysicalAssetsProvider).valueOrNull ??
+                              const <PhysicalAsset>[])
+                        if (item.deletedAt != null && item.weightGrams > 0)
+                          item,
+                    ];
+                    if (bookings.isEmpty &&
+                        investments.isEmpty &&
+                        assets.isEmpty) {
                       return const EmptyState(
                         icon: Icons.delete_outline_rounded,
                         title: 'Papierkorb ist leer',
                         message:
-                            'Hier landen Buchungen, die du löschst. Du kannst '
-                            'sie 30 Tage lang wiederherstellen.',
+                            'Hier landen Buchungen, Wertpapiere und '
+                            'Wertgegenstände, die du löschst.',
                       );
                     }
-                    return ListView.separated(
-                      itemCount: visible.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 8),
-                      itemBuilder: (context, index) =>
-                          _TrashTile(entry: visible[index]),
+                    return ListView(
+                      children: [
+                        if (investments.isNotEmpty || assets.isNotEmpty) ...[
+                          const SectionTitle('Depot'),
+                          for (final item in investments)
+                            _RestoreTile(
+                              icon: Icons.candlestick_chart_rounded,
+                              title: item.name,
+                              subtitle:
+                                  '${quantityText(item.quantity)} Stück · '
+                                  '${item.assetType}',
+                              restore: (database, userId) =>
+                                  database.restoreInvestment(item.id, userId),
+                            ),
+                          for (final item in assets)
+                            _RestoreTile(
+                              icon: Icons.diamond_outlined,
+                              title: item.name,
+                              subtitle: 'Wertgegenstand',
+                              restore: (database, userId) => database
+                                  .restorePhysicalAsset(item.id, userId),
+                            ),
+                          const SizedBox(height: 16),
+                        ],
+                        if (bookings.isNotEmpty) ...[
+                          const SectionTitle('Buchungen'),
+                          for (final entry in bookings)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: _TrashTile(entry: entry),
+                            ),
+                        ],
+                      ],
                     );
                   },
                 ),
@@ -142,4 +186,49 @@ class _TrashTile extends ConsumerWidget {
       );
     }
   }
+}
+
+/// A deleted position or valuable with a restore button.
+class _RestoreTile extends ConsumerWidget {
+  const _RestoreTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.restore,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Future<void> Function(AppDatabase database, String userId) restore;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Card(
+    margin: const EdgeInsets.only(bottom: 8),
+    child: ListTile(
+      leading: IconTile(icon: icon),
+      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(subtitle),
+      trailing: IconButton(
+        tooltip: 'Wiederherstellen',
+        icon: const Icon(Icons.restore_from_trash_rounded),
+        onPressed: () async {
+          final userId = ref.read(currentUserIdProvider);
+          if (userId == null) return;
+          final messenger = ScaffoldMessenger.of(context);
+          final done = await saveWithFeedback(
+            context,
+            () => restore(ref.read(databaseProvider), userId),
+            failure: 'Wiederherstellen fehlgeschlagen',
+            source: 'Papierkorb',
+          );
+          if (done) {
+            messenger.showSnackBar(
+              SnackBar(content: Text('$title wiederhergestellt')),
+            );
+          }
+        },
+      ),
+    ),
+  );
 }

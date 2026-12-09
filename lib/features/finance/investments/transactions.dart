@@ -315,19 +315,10 @@ Future<void> _showPortfolioActivity(
   required List<PortfolioSale> sales,
   required List<PortfolioAuditLog> auditLogs,
 }) async {
-  final userId = ref.read(currentUserIdProvider);
-  final database = ref.read(databaseProvider);
-  final deletedInvestments = userId == null
-      ? const <Investment>[]
-      : await database.deletedInvestmentsFor(userId);
-  final deletedPhysicalAssets = userId == null
-      ? const <PhysicalAsset>[]
-      : await database.deletedPhysicalAssetsFor(userId);
-  if (!context.mounted) return;
   await showDialog<void>(
     context: context,
     builder: (dialogContext) => DefaultTabController(
-      length: 3,
+      length: 2,
       child: AlertDialog(
         insetPadding: const EdgeInsets.all(16),
         title: const Text('Portfolio-Aktivitäten'),
@@ -339,7 +330,6 @@ Future<void> _showPortfolioActivity(
               const TabBar(
                 tabs: [
                   Tab(text: 'Verkäufe'),
-                  Tab(text: 'Papierkorb'),
                   Tab(text: 'Protokoll'),
                 ],
               ),
@@ -409,67 +399,6 @@ Future<void> _showPortfolioActivity(
                                 ),
                               );
                             },
-                          ),
-                    deletedInvestments.isEmpty && deletedPhysicalAssets.isEmpty
-                        ? const Center(child: Text('Der Papierkorb ist leer.'))
-                        : ListView(
-                            children: [
-                              for (final item in deletedInvestments)
-                                ListTile(
-                                  leading: const CircleAvatar(
-                                    child: Icon(Icons.show_chart_rounded),
-                                  ),
-                                  title: Text(item.name),
-                                  subtitle: const Text('Gelöschtes Wertpapier'),
-                                  trailing: FilledButton.tonalIcon(
-                                    onPressed: () async {
-                                      final userId = ref.read(
-                                        currentUserIdProvider,
-                                      );
-                                      if (userId != null) {
-                                        await ref
-                                            .read(databaseProvider)
-                                            .restoreInvestment(item.id, userId);
-                                      }
-                                      if (dialogContext.mounted) {
-                                        Navigator.pop(dialogContext);
-                                      }
-                                    },
-                                    icon: const Icon(Icons.restore_rounded),
-                                    label: const Text('Wiederherstellen'),
-                                  ),
-                                ),
-                              for (final asset in deletedPhysicalAssets)
-                                ListTile(
-                                  leading: const CircleAvatar(
-                                    child: Icon(Icons.diamond_outlined),
-                                  ),
-                                  title: Text(asset.name),
-                                  subtitle: const Text(
-                                    'Gelöschter Wertgegenstand',
-                                  ),
-                                  trailing: FilledButton.tonalIcon(
-                                    onPressed: () async {
-                                      final userId = ref.read(
-                                        currentUserIdProvider,
-                                      );
-                                      if (userId != null) {
-                                        await ref
-                                            .read(databaseProvider)
-                                            .restorePhysicalAsset(
-                                              asset.id,
-                                              userId,
-                                            );
-                                      }
-                                      if (dialogContext.mounted) {
-                                        Navigator.pop(dialogContext);
-                                      }
-                                    },
-                                    icon: const Icon(Icons.restore_rounded),
-                                    label: const Text('Wiederherstellen'),
-                                  ),
-                                ),
-                            ],
                           ),
                     auditLogs.isEmpty
                         ? const Center(child: Text('Noch keine Löschvorgänge.'))

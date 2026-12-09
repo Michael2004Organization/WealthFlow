@@ -23,17 +23,6 @@ extension PortfolioQueries on AppDatabase {
             ..orderBy([(row) => OrderingTerm.asc(row.name)]))
           .watch();
 
-  Future<List<Investment>> deletedInvestmentsFor(String userId) =>
-      (select(investments)
-            ..where(
-              (row) =>
-                  row.userId.equals(userId) &
-                  row.deletedAt.isNotNull() &
-                  row.quantity.isBiggerThanValue(0),
-            )
-            ..orderBy([(row) => OrderingTerm.desc(row.deletedAt)]))
-          .get();
-
   Stream<List<InvestmentPurchase>> watchInvestmentPurchases(String userId) =>
       (select(investmentPurchases)
             ..where((row) => row.userId.equals(userId) & row.deletedAt.isNull())
@@ -1035,17 +1024,6 @@ extension PortfolioQueries on AppDatabase {
               (row) => OrderingTerm.asc(row.name),
             ]))
           .watch();
-
-  Future<List<PhysicalAsset>> deletedPhysicalAssetsFor(String userId) =>
-      (select(physicalAssets)
-            ..where(
-              (row) =>
-                  row.userId.equals(userId) &
-                  row.deletedAt.isNotNull() &
-                  row.weightGrams.isBiggerThanValue(0),
-            )
-            ..orderBy([(row) => OrderingTerm.desc(row.deletedAt)]))
-          .get();
 
   Future<void> savePhysicalAsset(PhysicalAssetsCompanion value) async {
     final accountId = value.accountId.value;

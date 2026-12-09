@@ -101,7 +101,7 @@ class _MorePageState extends ConsumerState<MorePage> {
     _MoreDestination(
       'trash',
       'Papierkorb',
-      'Gelöschte Buchungen wiederherstellen',
+      'Gelöschte Buchungen und Wertpapiere wiederherstellen',
       Icons.delete_outline_rounded,
       TrashPage(),
     ),
