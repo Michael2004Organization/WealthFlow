@@ -347,7 +347,8 @@ Future<void> _showScheduleEditor(
                     decoration: InputDecoration(
                       labelText: 'Umrechnung zu $baseCurrency',
                       helperText:
-                          '1 ${currency.text.trim().toUpperCase()} = ? $baseCurrency',
+                          '1 ${currency.text.trim().toUpperCase()} = ? $baseCurrency · '
+                          'auch „1 $baseCurrency = x ${currency.text.trim().toUpperCase()}“ wie bei der Bank geht',
                     ),
                     validator: (value) {
                       final parsed = parseAmount(value);
@@ -479,7 +480,14 @@ Future<void> _showScheduleEditor(
               (paymentDate ?? exDate)?.year ?? DateTime.now().year,
             ),
             currency: Value(currency.text.trim().toUpperCase()),
-            exchangeRate: Value(parseAmount(exchangeRate.text)!),
+            // "1 EUR = 1,1081 USD" typed the bank way round is turned.
+            exchangeRate: Value(
+              orientedRate(
+                parseAmount(exchangeRate.text)!,
+                currency.text.trim(),
+                baseCurrency,
+              ),
+            ),
             withholdingTaxRate: Value(parseAmount(taxRate.text)!),
             createdAt: old?.createdAt ?? now,
             updatedAt: now,

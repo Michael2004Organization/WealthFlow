@@ -1008,7 +1008,7 @@ class _CountryTax {
       rate: currency == base
           ? null
           : configured
-          ? stored.exchangeRate
+          ? orientedRate(stored.exchangeRate, currency, base)
           : defaultExchangeRate(currency, base),
       rateIsAverage: !configured,
       withheld: withheld,

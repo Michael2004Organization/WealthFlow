@@ -287,7 +287,13 @@ Future<void> _showPurchaseEditor(
               purchasePrice: _parseNumber(price.text)!,
               quantity: _parseNumber(quantity.text)!,
               fees: _parseNumber(fee.text)!,
-              exchangeRate: foreign ? _parseNumber(rate.text) : null,
+              exchangeRate: foreign
+                  ? orientedRate(
+                      _parseNumber(rate.text)!,
+                      instrumentCurrency,
+                      accountCurrency,
+                    )
+                  : null,
             );
         if (investment != null) {
           await ref
@@ -583,7 +589,7 @@ Future<void> _showSaleDetail(
               const SizedBox(height: 12),
               if (sale.sourceCurrency != baseCurrency || sale.exchangeRate != 1)
                 Text(
-                  '${sale.sourceCurrency} → $baseCurrency · Kurs ${sale.exchangeRate.toStringAsFixed(6)}',
+                  '${sale.sourceCurrency} → $baseCurrency · Kurs ${rateText(sale.exchangeRate).replaceAll('.', ',')}',
                   textAlign: TextAlign.right,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),

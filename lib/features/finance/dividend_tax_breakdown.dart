@@ -68,9 +68,14 @@ class DividendTaxBreakdown extends StatelessWidget {
             currency: sourceCurrency,
             dense: dense,
           ),
+        // Both directions, so it matches the bank statement either way.
         _Note(
-          '${sourceCurrency.toUpperCase()} → ${accountCurrency.toUpperCase()}'
-          ' · Kurs ${exchangeRate.toStringAsFixed(4)}',
+          '1 ${accountCurrency.toUpperCase()} = '
+          '${rateText(exchangeRate <= 0 ? 1 : 1 / exchangeRate).replaceAll('.', ',')} '
+          '${sourceCurrency.toUpperCase()} · '
+          '1 ${sourceCurrency.toUpperCase()} = '
+          '${rateText(exchangeRate).replaceAll('.', ',')} '
+          '${accountCurrency.toUpperCase()}',
         ),
         _TaxRow(
           label: 'Umgerechnet',

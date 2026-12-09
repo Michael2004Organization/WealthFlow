@@ -868,7 +868,7 @@ class _InvestmentEditorState extends State<_InvestmentEditor> {
                   _responsiveFields([
                     _field(
                       _dividendExchangeRate,
-                      'Kurs zur Standardwährung',
+                      'Kurs 1 ${_dividendCurrency.text.toUpperCase()} in ${widget.accountCurrency}',
                       number: true,
                       required: true,
                       minimum: 0.000001,
@@ -1144,7 +1144,7 @@ class _InvestmentEditorState extends State<_InvestmentEditor> {
     return 'Je Auszahlung: ${quantityText(quantity)} × '
         '${perShareMoney(perShare, currency: currency)} = '
         '${money(gross, currency: currency)} brutto'
-        '${withheld > 0 ? ', nach ${withheld.toStringAsFixed(withheld % 1 == 0 ? 0 : 2)} % Quellensteuer ${money(afterTax, currency: currency)}' : ''}'
+        '${withheld > 0 ? ', nach ${germanNumber(withheld, withheld % 1 == 0 ? 0 : 2)} % Quellensteuer ${money(afterTax, currency: currency)}' : ''}'
         '${currency == widget.accountCurrency ? '' : ' ≈ ${money(afterTax * rate, currency: widget.accountCurrency)}'}'
         ' (vor deutscher Steuer)';
   }
@@ -1378,7 +1378,13 @@ class _InvestmentEditorState extends State<_InvestmentEditor> {
             _number(_currentPrice.text) ?? _number(_purchasePrice.text) ?? 0,
         annualDividend: Value(_number(_dividend.text) ?? 0),
         dividendCurrency: Value(_dividendCurrency.text.trim().toUpperCase()),
-        dividendExchangeRate: Value(_number(_dividendExchangeRate.text) ?? 1),
+        dividendExchangeRate: Value(
+          orientedRate(
+            _number(_dividendExchangeRate.text) ?? 1,
+            _dividendCurrency.text.trim(),
+            widget.accountCurrency,
+          ),
+        ),
         dividendWithholdingTaxRate: Value(
           (_number(_dividendWithholdingTax.text) ?? 0).clamp(0, 100),
         ),
@@ -1402,7 +1408,7 @@ class _InvestmentEditorState extends State<_InvestmentEditor> {
           target,
           updatedAt: row.exchangeRateUpdatedAt,
         )) {
-      return row.exchangeRate;
+      return orientedRate(row.exchangeRate, currency, target);
     }
     return defaultExchangeRate(currency, target) ?? 1;
   }

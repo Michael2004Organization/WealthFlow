@@ -217,14 +217,13 @@ class _TaxAdminState extends ConsumerState<_TaxAdmin> {
                   _TaxFact(label: 'Länderwährung', value: currency),
                   _TaxFact(
                     label: 'Quellensteuer',
-                    value:
-                        '${_countryRate(country, rates).toStringAsFixed(2)} %',
+                    value: '${germanNumber(_countryRate(country, rates), 2)} %',
                   ),
                   _TaxFact(
                     label: 'Wechselkurs · $accountCurrency (Kontowährung)',
                     value:
                         '1 $currency = '
-                        '${_countryExchangeRate(country, rates).toStringAsFixed(6)} $accountCurrency',
+                        '${germanNumber(orientedRate(_countryExchangeRate(country, rates), currency, accountCurrency), 6)} $accountCurrency',
                   ),
                 ],
               ),
@@ -493,7 +492,11 @@ Future<void> _editAdminCountryExchange(
           actorUserId: userId,
           country: country,
           currency: currency.text.trim().toUpperCase(),
-          exchangeRate: parseAmount(rate.text) ?? current?.exchangeRate ?? 1,
+          exchangeRate: orientedRate(
+            parseAmount(rate.text) ?? current?.exchangeRate ?? 1,
+            currency.text.trim(),
+            accountCurrency,
+          ),
         );
   }
   disposeAfterClose(currency);
@@ -507,7 +510,7 @@ Future<void> _editCountryTax(
   double current,
   CountryTaxRate? configuration,
 ) async {
-  final controller = TextEditingController(text: current.toStringAsFixed(2));
+  final controller = TextEditingController(text: formatAmountInput(current));
   var currency =
       configuration?.currency.toUpperCase() ??
       defaultCurrencyForCountry(country);
@@ -690,7 +693,7 @@ Future<void> _editMaximumAllowance(
   WidgetRef ref,
   double current,
 ) async {
-  final controller = TextEditingController(text: current.toStringAsFixed(2));
+  final controller = TextEditingController(text: formatAmountInput(current));
   final key = GlobalKey<FormState>();
   final saved = await showDialog<bool>(
     context: context,

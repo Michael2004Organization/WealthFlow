@@ -59,7 +59,7 @@ class _FreedomCalculatorState extends ConsumerState<_FreedomCalculator> {
     if (!_loadedPreferences && preference != null) {
       _loadedPreferences = true;
       _age.text = preference.freedomAge.toStringAsFixed(0);
-      _start.text = preference.freedomStartCapital.toStringAsFixed(2);
+      _start.text = formatAmountInput(preference.freedomStartCapital);
       _usePortfolio = preference.freedomUsePortfolio;
     }
     final age = _value(_age.text).clamp(0, 100).toDouble();
@@ -240,7 +240,7 @@ class _FreedomCalculatorState extends ConsumerState<_FreedomCalculator> {
           const SizedBox(height: 14),
           Text(
             freedomAge.isFinite
-                ? 'Mit ${freedomAge.toStringAsFixed(1)} Jahren'
+                ? 'Mit ${germanNumber(freedomAge, 1)} Jahren'
                 : 'Ziel nicht erreichbar',
             textAlign: TextAlign.center,
             style: Theme.of(
@@ -256,9 +256,7 @@ class _FreedomCalculatorState extends ConsumerState<_FreedomCalculator> {
               _Result(label: 'Benötigtes Kapital', value: money(target)),
               _Result(
                 label: 'Zeit bis zum Ziel',
-                value: years.isFinite
-                    ? '${years.toStringAsFixed(1)} Jahre'
-                    : '–',
+                value: years.isFinite ? '${germanNumber(years, 1)} Jahre' : '–',
               ),
               _Result(
                 label: 'Durch Kapital zu decken',
@@ -269,7 +267,7 @@ class _FreedomCalculatorState extends ConsumerState<_FreedomCalculator> {
           const SizedBox(height: 18),
           Text(
             'Modellrechnung Deutschland · effektive Rendite '
-            '${(realAnnualReturn * 100).toStringAsFixed(2)} % p. a. '
+            '${germanNumber((realAnnualReturn * 100), 2)} % p. a. '
             '${_considerTaxes ? 'nach Steuer' : 'ohne Steuer'} · '
             '${_considerInflation ? 'in heutiger Kaufkraft' : 'ohne Inflation'}. '
             'Kursschwankungen und Freibeträge werden nicht simuliert.',

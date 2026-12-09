@@ -72,12 +72,16 @@ Future<void> _showCurrencyConverter(BuildContext context, WidgetRef ref) async {
       'EUR';
   final configuredRates =
       ref.read(countryTaxRatesProvider).valueOrNull ?? const <CountryTaxRate>[];
-  final rates = <String, double>{baseCurrency: 1};
-  for (final row in configuredRates) {
-    if (row.exchangeRate > 0) {
-      rates[row.currency.toUpperCase()] = row.exchangeRate;
-    }
-  }
+  // Configured rates, else the ECB averages; never 1:1 by accident.
+  final converter = ref.read(currencyConverterProvider);
+  final rates = <String, double>{
+    for (final code in {
+      baseCurrency,
+      ...configuredRates.map((row) => row.currency.toUpperCase()),
+      ...ecbAverageRatesPerEuro.keys,
+    })
+      if (converter.canConvert(code)) code: converter.rateOf(code),
+  };
   await showDialog<void>(
     context: context,
     builder: (dialogContext) =>
@@ -135,7 +139,7 @@ class _CurrencyConverterDialogState extends State<_CurrencyConverterDialog> {
     final targetRate = widget.rates[targetCurrency] ?? 1;
     target.text = amount == null
         ? ''
-        : (amount * sourceRate / targetRate).toStringAsFixed(2);
+        : formatAmountInput(roundCents(amount * sourceRate / targetRate));
     _updating = false;
   }
 
@@ -306,7 +310,11 @@ class _ExchangeRateEditorRowState extends State<_ExchangeRateEditorRow> {
                   setState(() => _saving = true);
                   await widget.onSave(
                     currency: _currency.text.toUpperCase(),
-                    exchangeRate: parsed,
+                    exchangeRate: orientedRate(
+                      parsed,
+                      _currency.text,
+                      widget.baseCurrency,
+                    ),
                   );
                   if (mounted) setState(() => _saving = false);
                 },

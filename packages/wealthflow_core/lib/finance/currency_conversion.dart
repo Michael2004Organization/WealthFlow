@@ -1,3 +1,5 @@
+import 'dart:math' show log;
+
 import '../database/app_database.dart';
 import 'exchange_rate_defaults.dart';
 
@@ -27,7 +29,11 @@ final class CurrencyConverter {
         baseCurrency,
         updatedAt: row.exchangeRateUpdatedAt,
       ))
-        row.currency: row.exchangeRate,
+        row.currency: orientedRate(
+          row.exchangeRate,
+          row.currency,
+          baseCurrency,
+        ),
   });
 
   final String baseCurrency;
@@ -67,7 +73,7 @@ final class CurrencyConverter {
     final target = to.trim().toUpperCase();
     if (source.isEmpty || target.isEmpty || source == target) return 1;
     return isConfiguredRate(stored, source, target)
-        ? stored
+        ? orientedRate(stored, source, target)
         : convert(1, source, target);
   }
 
@@ -91,4 +97,23 @@ bool isConfiguredRate(
   if (rate <= 0) return false;
   if (from.trim().toUpperCase() == to.trim().toUpperCase()) return true;
   return rate != 1 || updatedAt != null;
+}
+
+/// [rate] as units of [to] for one [from], also when it was entered the
+/// other way round, as banks quote it ("1 EUR = 1,1081 USD" typed for a USD
+/// payout). Of the rate and its inverse, the one closer to the ECB average
+/// wins; currencies without an ECB rate stay as entered.
+double orientedRate(double rate, String from, String to) {
+  if (rate <= 0) return rate;
+  final reference = defaultExchangeRate(from, to);
+  if (reference == null) return rate;
+  return orientTowards(rate, reference);
+}
+
+/// [rate] or its inverse, whichever is closer to [reference].
+double orientTowards(double rate, double reference) {
+  if (rate <= 0 || reference <= 0 || reference == 1) return rate;
+  final asEntered = (log(rate / reference)).abs();
+  final inverted = (log((1 / rate) / reference)).abs();
+  return inverted < asEntered ? 1 / rate : rate;
 }

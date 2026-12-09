@@ -1150,7 +1150,7 @@ class _VehicleCostChart extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '${money(item.value)}  ·  ${(share * 100).toStringAsFixed(1)} %',
+                          '${money(item.value)}  ·  ${germanNumber((share * 100), 1)} %',
                           style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
                       ],
@@ -1220,7 +1220,7 @@ class _SavingsChart extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  '${(rate * 100).toStringAsFixed(1)} %',
+                  '${germanNumber((rate * 100), 1)} %',
                   style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),

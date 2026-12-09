@@ -221,7 +221,7 @@ Future<void> _editStock(
                         decoration: InputDecoration(
                           labelText: 'Land *',
                           helperText:
-                              'Quellensteuer: ${countryRate().toStringAsFixed(2)} %',
+                              'Quellensteuer: ${germanNumber(countryRate(), 2)} %',
                         ),
                         items: countries
                             .map(

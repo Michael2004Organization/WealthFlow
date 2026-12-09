@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 import 'package:wealthflow_core/database/app_database.dart';
 import 'package:wealthflow_core/finance/amount_input.dart';
 import 'package:wealthflow_core/finance/currencies.dart';
+import 'package:wealthflow_core/finance/currency_conversion.dart';
 import 'package:wealthflow_core/finance/withholding_tax_defaults.dart';
 import 'package:wealthflow_core/finance/portfolio_master_data.dart';
 

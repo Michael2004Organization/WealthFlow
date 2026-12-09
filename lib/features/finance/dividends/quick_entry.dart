@@ -361,7 +361,9 @@ class _DividendQuickEntryState extends ConsumerState<_DividendQuickEntry> {
           paymentDate: Value(_paymentDates[month - 1]),
           paymentYear: Value(widget.year),
           currency: Value(_currency.text.trim().toUpperCase()),
-          exchangeRate: Value(rate),
+          exchangeRate: Value(
+            orientedRate(rate, _currency.text.trim(), widget.baseCurrency),
+          ),
           withholdingTaxRate: Value(tax.clamp(0, 100)),
           createdAt: old?.createdAt ?? now,
           updatedAt: now,
