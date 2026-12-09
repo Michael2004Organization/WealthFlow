@@ -106,7 +106,13 @@ bool isConfiguredRate(
 double orientedRate(double rate, String from, String to) {
   if (rate <= 0) return rate;
   final reference = defaultExchangeRate(from, to);
-  if (reference == null || reference == 1) return rate;
+  if (reference == null) return rate;
+  return orientTowards(rate, reference);
+}
+
+/// [rate] or its inverse, whichever is closer to [reference].
+double orientTowards(double rate, double reference) {
+  if (rate <= 0 || reference <= 0 || reference == 1) return rate;
   final asEntered = (log(rate / reference)).abs();
   final inverted = (log((1 / rate) / reference)).abs();
   return inverted < asEntered ? 1 / rate : rate;

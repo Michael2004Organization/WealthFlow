@@ -682,10 +682,10 @@ Future<void> _addBalanceHistoryPoint(
   Account account,
 ) async {
   final balance = TextEditingController(
-    text: account.balance.toStringAsFixed(2),
+    text: formatAmountInput(account.balance),
   );
   final available = TextEditingController(
-    text: account.availableBalance.toStringAsFixed(2),
+    text: formatAmountInput(account.availableBalance),
   );
   final key = GlobalKey<FormState>();
   var effectiveAt = DateTime.now();
@@ -828,10 +828,14 @@ class _AccountEditorState extends State<_AccountEditor> {
     text: widget.account?.accountNumber,
   );
   late final TextEditingController _balance = TextEditingController(
-    text: widget.account?.balance.toStringAsFixed(2),
+    text: widget.account == null
+        ? null
+        : formatAmountInput(widget.account!.balance),
   );
   late final TextEditingController _available = TextEditingController(
-    text: widget.account?.availableBalance.toStringAsFixed(2),
+    text: widget.account == null
+        ? null
+        : formatAmountInput(widget.account!.availableBalance),
   );
   late final TextEditingController _notes = TextEditingController(
     text: widget.account?.notes,

@@ -675,7 +675,9 @@ extension PortfolioQueries on AppDatabase {
           ? 0.0
           : purchase.fees * taken / purchase.quantity;
       cost +=
-          (taken * purchase.purchasePrice + feeShare) * purchase.exchangeRate;
+          (taken * purchase.purchasePrice + feeShare) *
+          // A purchase rate stored the bank way round (1,1081 for USD).
+          orientTowards(purchase.exchangeRate, fallbackRate);
       left -= taken;
     }
     return cost;

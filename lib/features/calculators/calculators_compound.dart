@@ -104,7 +104,7 @@ class _CompoundCalculatorState extends ConsumerState<_CompoundCalculator> {
               TextButton.icon(
                 onPressed: () {
                   setState(() {
-                    _start.text = portfolio.toStringAsFixed(2);
+                    _start.text = formatAmountInput(portfolio);
                     _usedPortfolio = true;
                   });
                 },

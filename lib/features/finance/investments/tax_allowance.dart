@@ -207,7 +207,7 @@ Future<void> _editTaxAllowance(
   double maximum,
 ) async {
   final controller = TextEditingController(
-    text: preference.taxAllowance.toStringAsFixed(2),
+    text: formatAmountInput(preference.taxAllowance),
   );
   final key = GlobalKey<FormState>();
   final saved = await showDialog<bool>(
@@ -272,7 +272,7 @@ Future<void> _editDefaultInvestmentFee(
   UserPreference preference,
 ) async {
   final controller = TextEditingController(
-    text: preference.defaultInvestmentFee.toStringAsFixed(2),
+    text: formatAmountInput(preference.defaultInvestmentFee),
   );
   final key = GlobalKey<FormState>();
   final saved = await showDialog<bool>(

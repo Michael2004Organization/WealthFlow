@@ -589,7 +589,7 @@ Future<void> _showSaleDetail(
               const SizedBox(height: 12),
               if (sale.sourceCurrency != baseCurrency || sale.exchangeRate != 1)
                 Text(
-                  '${sale.sourceCurrency} → $baseCurrency · Kurs ${sale.exchangeRate.toStringAsFixed(6)}',
+                  '${sale.sourceCurrency} → $baseCurrency · Kurs ${rateText(sale.exchangeRate).replaceAll('.', ',')}',
                   textAlign: TextAlign.right,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),

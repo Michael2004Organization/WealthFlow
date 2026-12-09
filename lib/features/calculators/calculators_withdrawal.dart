@@ -113,7 +113,7 @@ class _WithdrawalCalculatorState extends State<_WithdrawalCalculator> {
                 ? money(monthly)
                 : durationMonths.isInfinite
                 ? 'Dauerhaft'
-                : '${(durationMonths / 12).toStringAsFixed(1)} Jahre',
+                : '${germanNumber((durationMonths / 12), 1)} Jahre',
             style: Theme.of(
               context,
             ).textTheme.displaySmall?.copyWith(fontWeight: FontWeight.w900),
@@ -186,7 +186,7 @@ class _WithdrawalCalculatorState extends State<_WithdrawalCalculator> {
                     getTooltipItems: (spots) => spots
                         .map(
                           (spot) => LineTooltipItem(
-                            '${spot.x.toStringAsFixed(1)} Jahre\n${money(spot.y)}',
+                            '${germanNumber(spot.x, 1)} Jahre\n${money(spot.y)}',
                             const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.w700,

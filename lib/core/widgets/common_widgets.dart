@@ -710,3 +710,9 @@ String perShareMoney(num value, {String? currency}) {
   if (hideAmounts) return '•••• $symbol';
   return '${NumberFormat('#,##0.00####', 'de_DE').format(value)} $symbol';
 }
+
+/// A number for display with German separators: 4,5 · 15,00 · 1.234,5.
+String germanNumber(num value, [int decimals = 2]) => NumberFormat(
+  decimals == 0 ? '#,##0' : '#,##0.${'0' * decimals}',
+  'de_DE',
+).format(value);

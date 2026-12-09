@@ -18,9 +18,9 @@ class _PhysicalAssetTile extends ConsumerWidget {
           [
             asset.category,
             if (asset.metalType.isNotEmpty) asset.metalType,
-            '${asset.quantity.toStringAsFixed(2)} Einheiten',
+            '${germanNumber(asset.quantity, 2)} Einheiten',
             if (asset.weightGrams > 0)
-              '${asset.weightGrams.toStringAsFixed(2)} g',
+              '${germanNumber(asset.weightGrams, 2)} g',
             '${money(asset.currentPricePerGram)}/g',
             if (asset.purchaseDate != null)
               'Kauf ${DateFormat('dd.MM.yyyy').format(asset.purchaseDate!)}',
@@ -350,7 +350,7 @@ Future<void> _showPhysicalSaleDialog(
                     labelText: 'Gewicht',
                     suffixText: 'g',
                     helperText:
-                        'Verfügbar: ${asset.weightGrams.toStringAsFixed(2)} g',
+                        'Verfügbar: ${germanNumber(asset.weightGrams, 2)} g',
                   ),
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,

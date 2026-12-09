@@ -1144,7 +1144,7 @@ class _InvestmentEditorState extends State<_InvestmentEditor> {
     return 'Je Auszahlung: ${quantityText(quantity)} × '
         '${perShareMoney(perShare, currency: currency)} = '
         '${money(gross, currency: currency)} brutto'
-        '${withheld > 0 ? ', nach ${withheld.toStringAsFixed(withheld % 1 == 0 ? 0 : 2)} % Quellensteuer ${money(afterTax, currency: currency)}' : ''}'
+        '${withheld > 0 ? ', nach ${germanNumber(withheld, withheld % 1 == 0 ? 0 : 2)} % Quellensteuer ${money(afterTax, currency: currency)}' : ''}'
         '${currency == widget.accountCurrency ? '' : ' ≈ ${money(afterTax * rate, currency: widget.accountCurrency)}'}'
         ' (vor deutscher Steuer)';
   }
@@ -1408,7 +1408,7 @@ class _InvestmentEditorState extends State<_InvestmentEditor> {
           target,
           updatedAt: row.exchangeRateUpdatedAt,
         )) {
-      return row.exchangeRate;
+      return orientedRate(row.exchangeRate, currency, target);
     }
     return defaultExchangeRate(currency, target) ?? 1;
   }
