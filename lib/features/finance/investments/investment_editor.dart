@@ -352,19 +352,19 @@ class _InvestmentEditorState extends State<_InvestmentEditor> {
   late final _country = TextEditingController(text: widget.investment?.country);
   late final _sector = TextEditingController(text: widget.investment?.sector);
   late final _purchasePrice = TextEditingController(
-    text: widget.investment?.purchasePrice.toString(),
+    text: _decimal(widget.investment?.purchasePrice),
   );
   late final _quantity = TextEditingController(
-    text: widget.investment?.quantity.toString(),
+    text: _decimal(widget.investment?.quantity),
   );
   late final _fees = TextEditingController(
-    text: widget.investment?.fees.toString() ?? widget.defaultFee.toString(),
+    text: formatAmountInput(widget.investment?.fees ?? widget.defaultFee),
   );
   late final _currentPrice = TextEditingController(
-    text: widget.investment?.currentPrice.toString(),
+    text: _decimal(widget.investment?.currentPrice),
   );
   late final _dividend = TextEditingController(
-    text: widget.investment?.annualDividend.toString() ?? '0',
+    text: _decimal(widget.investment?.annualDividend) ?? '0',
   );
   late final _dividendCurrency = TextEditingController(
     text:
@@ -851,7 +851,7 @@ class _InvestmentEditorState extends State<_InvestmentEditor> {
                     'Stückzahl',
                     number: true,
                     required: true,
-                    decimalPlaces: 2,
+                    decimalPlaces: 8,
                   ),
                   _field(_fees, 'Gebühren', number: true, required: true),
                 ]),
@@ -1091,7 +1091,7 @@ class _InvestmentEditorState extends State<_InvestmentEditor> {
       _knockOutBarrier.text = stock.knockOutBarrier.toString();
       _leverage.text = stock.leverage.toString();
       _subscriptionRatio.text = stock.subscriptionRatio.toString();
-      _dividend.text = stock.dividendPerShare.toString();
+      _dividend.text = formatDecimalInput(stock.dividendPerShare);
       if (stock.instrumentSubtype.isNotEmpty) {
         _instrumentSubtype = stock.instrumentSubtype;
       }
@@ -1379,3 +1379,7 @@ class _InvestmentEditorState extends State<_InvestmentEditor> {
       ? 0
       : withholdingTaxRateFor(country, widget.countryTaxRates);
 }
+
+/// Prefill for a number field: German decimals, nothing for no value.
+String? _decimal(double? value) =>
+    value == null ? null : formatDecimalInput(value);

@@ -110,6 +110,8 @@ Future<void> _showDividendPaymentDetail(
           exchangeRate: payment.exchangeRate <= 0 ? 1 : payment.exchangeRate,
           withholdingTaxRate: payment.withholdingTaxRate,
           country: payment.investment.country,
+          shares: payment.shares,
+          amountPerShare: payment.amountPerShare,
         ),
       ),
     ),
@@ -136,9 +138,11 @@ Future<void> _showScheduleEditor(
           .toList();
   final amount = TextEditingController(
     text:
-        schedule?.amountPerShare.toString() ??
+        (schedule == null
+            ? null
+            : formatDecimalInput(schedule.amountPerShare)) ??
         (investment.annualDividend > 0
-            ? investment.annualDividend.toString()
+            ? formatDecimalInput(investment.annualDividend)
             : ''),
   );
   var startMonth =
@@ -402,7 +406,7 @@ Future<void> _showScheduleEditor(
                             children: [
                               Text(
                                 'Brutto bis Netto für '
-                                '${investment.quantity.toStringAsFixed(6).replaceFirst(RegExp(r'\.?0+$'), '')} Stück',
+                                '${quantityText(investment.quantity)} Stück',
                                 style: Theme.of(context).textTheme.titleSmall,
                               ),
                               Text(
@@ -420,6 +424,8 @@ Future<void> _showScheduleEditor(
                                     ? 0
                                     : tax,
                                 country: investment.country,
+                                shares: investment.quantity,
+                                amountPerShare: gross,
                                 dense: true,
                               ),
                             ],

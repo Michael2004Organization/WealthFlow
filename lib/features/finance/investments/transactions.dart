@@ -5,8 +5,12 @@ Future<void> _showInvestmentSaleDialog(
   WidgetRef ref,
   Investment investment,
 ) async {
-  final quantity = TextEditingController(text: investment.quantity.toString());
-  final price = TextEditingController(text: investment.currentPrice.toString());
+  final quantity = TextEditingController(
+    text: formatDecimalInput(investment.quantity),
+  );
+  final price = TextEditingController(
+    text: formatDecimalInput(investment.currentPrice),
+  );
   final fee = TextEditingController(
     text: (ref.read(preferencesProvider).valueOrNull?.defaultInvestmentFee ?? 0)
         .toString(),
@@ -32,8 +36,9 @@ Future<void> _showInvestmentSaleDialog(
                     helperText:
                         'Verfügbar: ${quantityText(investment.quantity)} Stück',
                     suffixIcon: TextButton(
-                      onPressed: () =>
-                          quantity.text = investment.quantity.toString(),
+                      onPressed: () => quantity.text = formatDecimalInput(
+                        investment.quantity,
+                      ),
                       child: const Text('Alles'),
                     ),
                   ),
@@ -139,11 +144,15 @@ Future<void> _showPurchaseEditor(
       (ref.read(allInvestmentsProvider).valueOrNull ?? const <Investment>[])
           .where((item) => item.id == purchase.investmentId)
           .firstOrNull;
-  final quantity = TextEditingController(text: purchase.quantity.toString());
-  final price = TextEditingController(text: purchase.purchasePrice.toString());
-  final fee = TextEditingController(text: purchase.fees.toString());
+  final quantity = TextEditingController(
+    text: formatDecimalInput(purchase.quantity),
+  );
+  final price = TextEditingController(
+    text: formatDecimalInput(purchase.purchasePrice),
+  );
+  final fee = TextEditingController(text: formatAmountInput(purchase.fees));
   final dividend = TextEditingController(
-    text: investment?.annualDividend.toString() ?? '0',
+    text: formatDecimalInput(investment?.annualDividend ?? 0),
   );
   final instrumentCurrency = investment == null
       ? moneyCurrency
@@ -152,7 +161,7 @@ Future<void> _showPurchaseEditor(
       ? moneyCurrency
       : _accountCurrencyOf(ref, investment);
   final foreign = instrumentCurrency.toUpperCase() != accountCurrency;
-  final rate = TextEditingController(text: purchase.exchangeRate.toString());
+  final rate = TextEditingController(text: rateText(purchase.exchangeRate));
   final key = GlobalKey<FormState>();
   var date = purchase.purchaseDate;
   final saved = await showDialog<bool>(

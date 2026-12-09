@@ -16,6 +16,8 @@ class DividendTaxBreakdown extends StatelessWidget {
     required this.withholdingTaxRate,
     required this.country,
     this.dense = false,
+    this.shares = 0,
+    this.amountPerShare = 0,
     super.key,
   });
 
@@ -29,6 +31,10 @@ class DividendTaxBreakdown extends StatelessWidget {
   /// Compact rows for small dialogs.
   final bool dense;
 
+  /// When known, the gross line shows how it came about: 54,862 × 0,2715 $.
+  final double shares;
+  final double amountPerShare;
+
   @override
   Widget build(BuildContext context) {
     final colors = WealthColors.of(context);
@@ -36,7 +42,10 @@ class DividendTaxBreakdown extends StatelessWidget {
         sourceCurrency.toUpperCase() != accountCurrency.toUpperCase();
     final rows = <Widget>[
       _TaxRow(
-        label: 'Brutto',
+        label: shares > 0 && amountPerShare > 0
+            ? 'Brutto · ${quantityText(shares)} Stück × '
+                  '${perShareMoney(amountPerShare, currency: sourceCurrency)}'
+            : 'Brutto',
         value: tax.grossSource,
         currency: sourceCurrency,
         emphasized: true,

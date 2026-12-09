@@ -687,3 +687,15 @@ String rateText(double rate) => rate
     .toStringAsFixed(6)
     .replaceFirst(RegExp(r'0+$'), '')
     .replaceFirst(RegExp(r'\.$'), '');
+
+/// An amount per share with every decimal that matters (at least 2, up to
+/// 6): 0,2715 $ · 1,50 €. Respects the Privat-Modus.
+String perShareMoney(num value, {String? currency}) {
+  final name = currency ?? moneyCurrency;
+  final symbol = NumberFormat.simpleCurrency(
+    locale: 'de_DE',
+    name: name,
+  ).currencySymbol;
+  if (hideAmounts) return '•••• $symbol';
+  return '${NumberFormat('#,##0.00####', 'de_DE').format(value)} $symbol';
+}

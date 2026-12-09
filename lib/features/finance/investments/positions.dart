@@ -377,7 +377,7 @@ Future<void> _editCurrentPrice(
   Investment investment,
 ) async {
   final controller = TextEditingController(
-    text: investment.currentPrice.toStringAsFixed(2),
+    text: formatDecimalInput(investment.currentPrice),
   );
   final key = GlobalKey<FormState>();
   final saved = await showDialog<bool>(

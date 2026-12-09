@@ -24,3 +24,9 @@ double? parseAmount(String? input) {
 /// Formats an amount for an editable input field, e.g. `1234,5` → `1234,50`.
 String formatAmountInput(num value) =>
     NumberFormat('0.00##', 'de_DE').format(value);
+
+/// A precise number for an input field, German style without thousands
+/// separators and without trailing zeros: 54,862 · 0,2715 · 12.
+/// Up to 8 decimals, so fractional shares and per-share dividends survive.
+String formatDecimalInput(num value) =>
+    NumberFormat('0.########', 'de_DE').format(value);

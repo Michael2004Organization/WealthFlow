@@ -307,6 +307,8 @@ Future<void> showDividendReceiptDialog(
                             : payment.exchangeRate,
                         withholdingTaxRate: payment.withholdingTaxRate,
                         country: payment.investment.country,
+                        shares: payment.shares,
+                        amountPerShare: payment.amountPerShare,
                         dense: true,
                       ),
                     ],

@@ -16,6 +16,8 @@ final class ProjectedDividend {
     required this.exchangeRate,
     required this.grossSource,
     required this.accountCurrency,
+    this.shares = 0,
+    this.amountPerShare = 0,
   });
 
   final Investment investment;
@@ -28,6 +30,11 @@ final class ProjectedDividend {
   final double exchangeRate;
   final double grossSource;
   final String accountCurrency;
+
+  /// Shares held on the payment date and gross dividend per share in
+  /// [sourceCurrency], as on the statement: 54,862 × 0,2715 USD.
+  final double shares;
+  final double amountPerShare;
 }
 
 /// Expected dividend payouts of [year], after foreign withholding tax and
@@ -174,6 +181,8 @@ List<ProjectedDividend> buildDividendProjection(
         sourceCurrency: event.currency,
         exchangeRate: event.exchangeRate,
         grossSource: event.amount * shares,
+        shares: shares,
+        amountPerShare: event.amount,
         accountCurrency: accountCurrencies[event.investment.accountId] ?? 'EUR',
       ),
     );

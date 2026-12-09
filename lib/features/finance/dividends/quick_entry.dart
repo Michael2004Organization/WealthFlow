@@ -54,9 +54,9 @@ class _DividendQuickEntryState extends ConsumerState<_DividendQuickEntry> {
     final row = _rowFor(month);
     return TextEditingController(
       text:
-          row?.amountPerShare.toString() ??
+          (row == null ? null : formatDecimalInput(row.amountPerShare)) ??
           (widget.investment.annualDividend > 0
-              ? widget.investment.annualDividend.toString()
+              ? formatDecimalInput(widget.investment.annualDividend)
               : ''),
     );
   });

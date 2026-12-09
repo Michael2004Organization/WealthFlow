@@ -24,25 +24,25 @@ Future<void> _editStock(
     text: stock?.instrumentCurrency ?? stock?.currency ?? 'EUR',
   );
   final nominalValue = TextEditingController(
-    text: stock == null ? '' : stock.nominalValue.toString(),
+    text: stock == null ? '' : formatDecimalInput(stock.nominalValue),
   );
   final couponRate = TextEditingController(
-    text: stock == null ? '' : stock.couponRate.toString(),
+    text: stock == null ? '' : formatDecimalInput(stock.couponRate),
   );
   final strikePrice = TextEditingController(
-    text: stock == null ? '' : stock.strikePrice.toString(),
+    text: stock == null ? '' : formatDecimalInput(stock.strikePrice),
   );
   final knockOutBarrier = TextEditingController(
-    text: stock == null ? '' : stock.knockOutBarrier.toString(),
+    text: stock == null ? '' : formatDecimalInput(stock.knockOutBarrier),
   );
   final leverage = TextEditingController(
-    text: stock == null ? '' : stock.leverage.toString(),
+    text: stock == null ? '' : formatDecimalInput(stock.leverage),
   );
   final subscriptionRatio = TextEditingController(
-    text: stock == null ? '' : stock.subscriptionRatio.toString(),
+    text: stock == null ? '' : formatDecimalInput(stock.subscriptionRatio),
   );
   final dividendPerShare = TextEditingController(
-    text: stock == null ? '0' : stock.dividendPerShare.toString(),
+    text: stock == null ? '0' : formatDecimalInput(stock.dividendPerShare),
   );
   var assetType = stock?.assetType ?? supportedPortfolioAssetClasses.first;
   var instrumentSubtype = stock?.instrumentSubtype.isNotEmpty == true

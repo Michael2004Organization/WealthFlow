@@ -631,7 +631,7 @@ String _perShareSummary(
       .firstOrNull;
   final gross = schedule?.amountPerShare ?? investment.annualDividend;
   final currency = schedule?.currency ?? investment.dividendCurrency;
-  return money(gross, currency: currency);
+  return perShareMoney(gross, currency: currency);
 }
 
 class _DividendCalendar extends ConsumerWidget {

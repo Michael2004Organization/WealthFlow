@@ -97,7 +97,7 @@ Future<void> _showPhysicalAssetEditor(
 }) async {
   final name = TextEditingController(text: asset?.name);
   final quantity = TextEditingController(
-    text: asset?.quantity.toString() ?? '1',
+    text: formatDecimalInput(asset?.quantity ?? 1),
   );
   final weightGrams = TextEditingController(
     text: asset?.weightGrams.toString() ?? '0',
