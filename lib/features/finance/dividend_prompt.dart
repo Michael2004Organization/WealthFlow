@@ -403,3 +403,26 @@ Future<void> showDividendReceiptDialog(
     ),
   );
 }
+
+String _goalKey(String userId) => 'dividends.monthlyGoal.$userId';
+
+/// Monthly dividend goal after taxes, e.g. 100 €; null when none is set.
+/// Kept per device, like the automatic booking.
+final dividendGoalProvider = FutureProvider<double?>((ref) async {
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) return null;
+  final preferences = await SharedPreferences.getInstance();
+  return preferences.getDouble(_goalKey(userId));
+});
+
+Future<void> setDividendGoal(WidgetRef ref, double? goal) async {
+  final userId = ref.read(currentUserIdProvider);
+  if (userId == null) return;
+  final preferences = await SharedPreferences.getInstance();
+  if (goal == null || goal <= 0) {
+    await preferences.remove(_goalKey(userId));
+  } else {
+    await preferences.setDouble(_goalKey(userId), goal);
+  }
+  ref.invalidate(dividendGoalProvider);
+}

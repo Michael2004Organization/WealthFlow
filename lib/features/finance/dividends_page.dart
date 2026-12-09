@@ -1086,6 +1086,8 @@ class _DividendHero extends StatelessWidget {
                 color: colors.income,
               ),
             ),
+            const SizedBox(height: 12),
+            _DividendGoal(monthly: yearly / 12, currency: baseCurrency),
             const SizedBox(height: 16),
             SizedBox(
               height: 200,
@@ -1160,5 +1162,126 @@ class _FilterOptions extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// "13,56 € von 100 € im Monat": progress towards the user's dividend goal.
+class _DividendGoal extends ConsumerWidget {
+  const _DividendGoal({required this.monthly, required this.currency});
+
+  final double monthly;
+  final String currency;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = WealthColors.of(context);
+    final goal = ref.watch(dividendGoalProvider).valueOrNull;
+    if (goal == null) {
+      return TextButton.icon(
+        style: TextButton.styleFrom(padding: EdgeInsets.zero),
+        onPressed: () => _editGoal(context, ref, null),
+        icon: const Icon(Icons.flag_outlined, size: 18),
+        label: const Text('Monatsziel für Dividenden festlegen'),
+      );
+    }
+    final progress = (monthly / goal).clamp(0.0, 1.0);
+    final reached = monthly >= goal;
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: () => _editGoal(context, ref, goal),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  reached ? Icons.emoji_events_outlined : Icons.flag_outlined,
+                  size: 18,
+                  color: colors.income,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    reached
+                        ? 'Ziel erreicht: ${money(monthly, currency: currency)} '
+                              'von ${money(goal, currency: currency)} im Monat'
+                        : '${money(monthly, currency: currency)} von '
+                              '${money(goal, currency: currency)} im Monat · '
+                              'noch ${money(goal - monthly, currency: currency)}',
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                ),
+                Text(
+                  '${(monthly / goal * 100).round()} %',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: colors.income,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 8,
+                color: colors.income,
+                backgroundColor: colors.incomeSoft,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _editGoal(
+    BuildContext context,
+    WidgetRef ref,
+    double? current,
+  ) async {
+    final controller = TextEditingController(
+      text: current == null ? '' : formatAmountInput(current),
+    );
+    final result = await showDialog<double>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Monatsziel für Dividenden'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            labelText: 'Nach Steuern pro Monat',
+            suffixText: currency,
+            helperText:
+                'Zum Beispiel 100 – der Fortschritt steht im Überblick.',
+          ),
+          onSubmitted: (value) =>
+              Navigator.pop(dialogContext, parseAmount(value)),
+        ),
+        actions: [
+          if (current != null)
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, 0.0),
+              child: const Text('Ziel entfernen'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(dialogContext, parseAmount(controller.text)),
+            child: const Text('Speichern'),
+          ),
+        ],
+      ),
+    );
+    disposeAfterClose(controller);
+    if (result != null) await setDividendGoal(ref, result);
   }
 }
