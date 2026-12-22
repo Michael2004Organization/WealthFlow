@@ -106,7 +106,13 @@ extension HouseholdQueries on AppDatabase {
     await transaction(() async {
       for (final value in entriesToSave) {
         final accountId = value.accountId.present ? value.accountId.value : '';
-        if (accountId.isNotEmpty) {
+        // A leg of a transfer may also land on a depot's cash.
+        final leg =
+            value.sourceType.present &&
+            const {'transfer', 'saving'}.contains(value.sourceType.value);
+        if (leg && await _isDepot(value.userId.value, accountId)) {
+          // The depot stays a depot.
+        } else if (accountId.isNotEmpty) {
           final userId = value.userId.value;
           if (!await accountCanBeUsed(userId, accountId, 'household')) {
             throw StateError(
@@ -180,6 +186,17 @@ extension HouseholdQueries on AppDatabase {
       await captureNetWorth(userId);
     }
   }
+
+  Future<bool> _isDepot(String userId, String accountId) async =>
+      await (select(accounts)..where(
+            (row) =>
+                row.id.equals(accountId) &
+                row.userId.equals(userId) &
+                row.usageType.equals('portfolio') &
+                row.deletedAt.isNull(),
+          ))
+          .getSingleOrNull() !=
+      null;
 
   /// Applies [template] to every entry of a monthly series.
   ///
@@ -305,22 +322,30 @@ extension HouseholdQueries on AppDatabase {
           updatedAt: Value(DateTime.now().toUtc()),
         ),
       );
-      final linkedCostIds = [
-        'ledger:${entry.id}',
-        if (entry.sourceType == 'vehicle' && entry.sourceId.isNotEmpty)
-          entry.sourceId,
-      ];
-      await (update(vehicleCosts)..where(
-            (row) => row.id.isIn(linkedCostIds) & row.userId.equals(userId),
-          ))
-          .write(
-            VehicleCostsCompanion(
-              deletedAt: Value(DateTime.now().toUtc()),
-              updatedAt: Value(DateTime.now().toUtc()),
-            ),
-          );
+      await _deleteLinkedCosts([entry], userId);
     });
     await captureNetWorth(userId);
+  }
+
+  /// Deletes the vehicle costs that belong to deleted bookings.
+  Future<void> _deleteLinkedCosts(
+    List<LedgerEntry> entries,
+    String userId,
+  ) async {
+    final now = DateTime.now().toUtc();
+    final ids = [
+      for (final entry in entries) ...[
+        if (entry.vehicleId.isNotEmpty) 'ledger:${entry.id}',
+        if (entry.sourceType == 'vehicle' && entry.sourceId.isNotEmpty)
+          entry.sourceId,
+      ],
+    ];
+    if (ids.isEmpty) return;
+    await (update(
+      vehicleCosts,
+    )..where((row) => row.id.isIn(ids) & row.userId.equals(userId))).write(
+      VehicleCostsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+    );
   }
 
   Future<void> deleteLinkedLedgerEntries(String sourceId, String userId) async {
@@ -349,6 +374,7 @@ extension HouseholdQueries on AppDatabase {
               updatedAt: Value(DateTime.now().toUtc()),
             ),
           );
+      await _deleteLinkedCosts(entries, userId);
     });
     await captureNetWorth(userId);
   }
@@ -395,6 +421,7 @@ extension HouseholdQueries on AppDatabase {
               updatedAt: Value(DateTime.now().toUtc()),
             ),
           );
+      await _deleteLinkedCosts(entries, userId);
     });
     await captureNetWorth(userId);
   }
@@ -421,7 +448,15 @@ extension HouseholdQueries on AppDatabase {
                   row.deletedAt.isNull(),
             ))
             .getSingleOrNull();
-    if (account == null) return;
+    if (account == null) {
+      // The account is gone. The booking no longer counts anywhere, so it can
+      // be moved to another account and is taken from that one.
+      if (reverse) {
+        await (update(ledgerEntries)..where((row) => row.id.equals(entry.id)))
+            .write(const LedgerEntriesCompanion(accountApplied: Value(false)));
+      }
+      return;
+    }
     var delta = entry.isIncome ? entry.amount : -entry.amount;
     if (reverse) delta = -delta;
     await (update(accounts)..where((row) => row.id.equals(account.id))).write(

@@ -1,6 +1,7 @@
 import '../database/app_database.dart';
 import 'currency_conversion.dart';
 import 'dividend_math.dart';
+import 'holdings.dart';
 import 'sale_tax.dart';
 import 'withholding_tax_defaults.dart';
 
@@ -227,17 +228,25 @@ double investmentSharesAt({
   final investmentSales = sales
       .where((sale) => sale.investmentId == investment.id)
       .toList();
+  final shares = countedPurchaseShares(
+    investment: investment,
+    purchases: investmentPurchases,
+    sales: investmentSales,
+  );
   final purchased = investmentPurchases.isEmpty
       ? (date.isBefore(investment.purchaseDate)
             ? 0.0
-            : investment.quantity +
+            : (isDeletedHolding(investment) ? 0 : investment.quantity) +
                   investmentSales.fold<double>(
                     0,
                     (sum, sale) => sum + sale.quantity,
                   ))
       : investmentPurchases
             .where((row) => !row.purchaseDate.isAfter(date))
-            .fold<double>(0, (sum, row) => sum + row.quantity);
+            .fold<double>(
+              0,
+              (sum, row) => sum + row.quantity * shares[row.id]!,
+            );
   final sold = investmentSales
       .where((sale) => !sale.soldAt.isAfter(date))
       .fold<double>(0, (sum, sale) => sum + sale.quantity);

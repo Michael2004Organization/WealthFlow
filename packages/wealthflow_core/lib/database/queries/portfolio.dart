@@ -401,27 +401,12 @@ extension PortfolioQueries on AppDatabase {
         .toDouble();
     var used = 0.0;
     for (final event in events) {
-      final holdingPurchases = purchases
-          .where((row) => row.investmentId == event.investment.id)
-          .toList();
-      final holdingSales = sales
-          .where((row) => row.investmentId == event.investment.id)
-          .toList();
-      final purchased = holdingPurchases.isEmpty
-          ? (event.date.isBefore(event.investment.purchaseDate)
-                ? 0.0
-                : event.investment.quantity +
-                      holdingSales.fold<double>(
-                        0,
-                        (sum, sale) => sum + sale.quantity,
-                      ))
-          : holdingPurchases
-                .where((row) => !row.purchaseDate.isAfter(event.date))
-                .fold<double>(0, (sum, row) => sum + row.quantity);
-      final sold = holdingSales
-          .where((row) => !row.soldAt.isAfter(event.date))
-          .fold<double>(0, (sum, row) => sum + row.quantity);
-      final quantity = (purchased - sold).clamp(0, double.infinity);
+      final quantity = investmentSharesAt(
+        investment: event.investment,
+        date: event.date,
+        purchases: purchases,
+        sales: sales,
+      );
       if (quantity <= 0) continue;
       final schedule = event.schedule;
       final tax = calculateInvestmentDividendTax(
@@ -863,7 +848,7 @@ extension PortfolioQueries on AppDatabase {
               ..where((row) => row.id.equals(id) & row.userId.equals(userId)))
             .getSingleOrNull();
     if (investment == null || investment.deletedAt != null) return;
-    final refundable = await _cashAppliedPurchaseTotal(id, userId);
+    final refundable = await _heldPurchaseCash(investment);
     await transaction(() async {
       if (refundable > 0) {
         await _changePortfolioCash(
@@ -899,7 +884,7 @@ extension PortfolioQueries on AppDatabase {
               ..where((row) => row.id.equals(id) & row.userId.equals(userId)))
             .getSingleOrNull();
     if (investment == null || investment.deletedAt == null) return;
-    final purchaseCash = await _cashAppliedPurchaseTotal(id, userId);
+    final purchaseCash = await _heldPurchaseCash(investment);
     await transaction(() async {
       if (purchaseCash > 0) {
         await _changePortfolioCash(
@@ -929,20 +914,33 @@ extension PortfolioQueries on AppDatabase {
     await captureNetWorth(userId);
   }
 
-  Future<double> _cashAppliedPurchaseTotal(
-    String investmentId,
-    String userId,
-  ) async {
+  /// Cash that went into the pieces of [investment] still held. Pieces sold
+  /// before keep their cost, because their proceeds stay on the account.
+  Future<double> _heldPurchaseCash(Investment investment) async {
     final rows =
         await (select(investmentPurchases)..where(
               (row) =>
-                  row.investmentId.equals(investmentId) &
-                  row.userId.equals(userId) &
-                  row.cashApplied.equals(true) &
+                  row.investmentId.equals(investment.id) &
+                  row.userId.equals(investment.userId) &
                   row.deletedAt.isNull(),
             ))
             .get();
-    return rows.fold<double>(0, (sum, row) => sum + row.cashAmount);
+    final sold =
+        (await (select(portfolioSales)..where(
+                  (row) =>
+                      row.investmentId.equals(investment.id) &
+                      row.userId.equals(investment.userId),
+                ))
+                .get())
+            .fold<double>(0, (sum, row) => sum + row.quantity);
+    return AppDatabase.remainingLots(rows, sold)
+        .where((lot) => lot.purchase.cashApplied && lot.purchase.quantity > 0)
+        .fold<double>(
+          0,
+          (sum, lot) =>
+              sum +
+              lot.purchase.cashAmount * lot.quantity / lot.purchase.quantity,
+        );
   }
 
   Future<void> _changePortfolioCash({
@@ -1132,6 +1130,7 @@ extension PortfolioQueries on AppDatabase {
           .watch();
 
   Future<void> captureNetWorth(String userId) async {
+    await _refreshBalances(userId, depotsOnly: true);
     final accountRows =
         await (select(accounts)..where(
               (row) => row.userId.equals(userId) & row.deletedAt.isNull(),

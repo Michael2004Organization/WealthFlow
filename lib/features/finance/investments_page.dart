@@ -64,6 +64,9 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
     final sales =
         ref.watch(portfolioSalesProvider).valueOrNull ??
         const <PortfolioSale>[];
+    final receipts =
+        ref.watch(dividendReceiptsProvider).valueOrNull ??
+        const <DividendReceipt>[];
     final auditLogs =
         ref.watch(portfolioAuditLogsProvider).valueOrNull ??
         const <PortfolioAuditLog>[];
@@ -351,6 +354,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                             investments: allItems,
                             purchases: purchases,
                             sales: sales,
+                            receipts: receipts,
                           );
                     final filterActive = _type != 'Alle' || _query.isNotEmpty;
                     final visibleCash = filterActive ? 0.0 : cash;

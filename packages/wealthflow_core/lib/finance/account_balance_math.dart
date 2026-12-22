@@ -1,5 +1,6 @@
 import '../database/app_database.dart';
 import 'budget_period.dart';
+import 'holdings.dart';
 
 /// Accounts that can carry household bookings: explicitly marked household
 /// accounts, plus unassigned ones that hold no investment or physical asset.
@@ -22,6 +23,7 @@ double accountBalanceAt({
   required List<Investment> investments,
   required List<InvestmentPurchase> purchases,
   required List<PortfolioSale> sales,
+  required List<DividendReceipt> receipts,
 }) {
   final allAccountHistories = histories
       .where((row) => row.accountId == account.id && row.deletedAt == null)
@@ -35,13 +37,30 @@ double accountBalanceAt({
                 !row.effectiveAt.isAfter(date),
           )
           .toList()
-        ..sort((a, b) => a.effectiveAt.compareTo(b.effectiveAt));
+        ..sort((a, b) {
+          final byDate = a.effectiveAt.compareTo(b.effectiveAt);
+          return byDate != 0 ? byDate : a.createdAt.compareTo(b.createdAt);
+        });
   final base = accountHistories.lastOrNull;
   final now = DateTime.now();
-  final investmentIds = investments
-      .where((item) => item.accountId == account.id)
-      .map((item) => item.id)
-      .toSet();
+  final purchaseShares = <String, double>{
+    for (final item in investments)
+      if (item.accountId == account.id)
+        ...countedPurchaseShares(
+          investment: item,
+          purchases: purchases,
+          sales: sales,
+        ),
+  };
+  // Dividends paid into the depot's cash; those on a household account are
+  // ordinary bookings.
+  final payouts = receipts.where(
+    (row) =>
+        row.accountId == account.id &&
+        row.deletedAt == null &&
+        row.status == 'received' &&
+        row.ledgerEntryId.isEmpty,
+  );
 
   if (base != null) {
     // A balance is "valid from" a day: it is the opening balance of that
@@ -76,11 +95,17 @@ double accountBalanceAt({
     for (final purchase in purchases.where(
       (purchase) =>
           purchase.cashApplied &&
-          investmentIds.contains(purchase.investmentId) &&
+          purchaseShares.containsKey(purchase.id) &&
           !purchase.purchaseDate.isBefore(baseDay) &&
           !purchase.purchaseDate.isAfter(date),
     )) {
-      balance -= purchase.cashAmount;
+      balance -= purchase.cashAmount * purchaseShares[purchase.id]!;
+    }
+    for (final payout in payouts) {
+      if (!payout.paymentDate.isBefore(baseDay) &&
+          !payout.paymentDate.isAfter(date)) {
+        balance += payout.amount;
+      }
     }
     return balance;
   }
@@ -113,10 +138,13 @@ double accountBalanceAt({
     for (final purchase in purchases.where(
       (purchase) =>
           purchase.cashApplied &&
-          investmentIds.contains(purchase.investmentId) &&
+          purchaseShares.containsKey(purchase.id) &&
           purchase.purchaseDate.isAfter(date),
     )) {
-      balance += purchase.cashAmount;
+      balance += purchase.cashAmount * purchaseShares[purchase.id]!;
+    }
+    for (final payout in payouts) {
+      if (payout.paymentDate.isAfter(date)) balance -= payout.amount;
     }
   } else {
     for (final entry in entries.where((entry) {

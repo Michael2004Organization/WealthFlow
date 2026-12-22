@@ -47,6 +47,9 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
     final sales =
         ref.watch(portfolioSalesProvider).valueOrNull ??
         const <PortfolioSale>[];
+    final receipts =
+        ref.watch(dividendReceiptsProvider).valueOrNull ??
+        const <DividendReceipt>[];
     final entries = asyncEntries.valueOrNull ?? const <LedgerEntry>[];
     final physicalAssets =
         ref.watch(physicalAssetsProvider).valueOrNull ??
@@ -76,6 +79,7 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
       investments: investments,
       purchases: purchases,
       sales: sales,
+      receipts: receipts,
     );
     final selectedAccountId = _effectiveAccountId(bookingAccounts, preference);
     final phone = MediaQuery.sizeOf(context).width < 600;

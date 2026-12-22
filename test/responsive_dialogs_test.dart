@@ -127,6 +127,9 @@ void main() {
         investmentPurchasesProvider.overrideWith(
           (_) => Stream.value(const <InvestmentPurchase>[]),
         ),
+        dividendReceiptsProvider.overrideWith(
+          (_) => Stream.value(const <DividendReceipt>[]),
+        ),
         portfolioSalesProvider.overrideWith(
           (_) => Stream.value(const <PortfolioSale>[]),
         ),
@@ -229,6 +232,9 @@ void main() {
         investmentPurchasesProvider.overrideWith(
           (_) => Stream.value(const <InvestmentPurchase>[]),
         ),
+        dividendReceiptsProvider.overrideWith(
+          (_) => Stream.value(const <DividendReceipt>[]),
+        ),
         portfolioSalesProvider.overrideWith(
           (_) => Stream.value(const <PortfolioSale>[]),
         ),
@@ -329,6 +335,9 @@ void main() {
           ),
           investmentPurchasesProvider.overrideWith(
             (_) => Stream.value(const <InvestmentPurchase>[]),
+          ),
+          dividendReceiptsProvider.overrideWith(
+            (_) => Stream.value(const <DividendReceipt>[]),
           ),
           portfolioSalesProvider.overrideWith(
             (_) => Stream.value(const <PortfolioSale>[]),

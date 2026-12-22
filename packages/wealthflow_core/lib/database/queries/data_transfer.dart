@@ -156,6 +156,16 @@ extension DataTransferQueries on AppDatabase {
       )..where((r) => r.userId.equals(userId))).get())
         row.id: row,
     };
+    final localReceipts = {
+      for (final row in await (select(
+        dividendReceipts,
+      )..where((r) => r.userId.equals(userId))).get())
+        row.id: row,
+    };
+    final remoteReceipts = {
+      for (final json in rows('dividendReceipts'))
+        json['id'] as String: DividendReceipt.fromJson(json),
+    };
     final remoteEntries = {
       for (final json in rows('ledgerEntries'))
         json['id'] as String: LedgerEntry.fromJson(json),
@@ -427,7 +437,15 @@ extension DataTransferQueries on AppDatabase {
         remoteSales: remoteSales,
         localPurchases: localPurchases,
         remotePurchases: remotePurchases,
+        localReceipts: localReceipts,
+        remoteReceipts: remoteReceipts,
       );
+      await _recountHoldingsAfterMerge(
+        userId,
+        {...localPurchases.keys, ...localSales.keys},
+        {...remotePurchases.keys, ...remoteSales.keys},
+      );
+      await _refreshBalances(userId);
     });
     await _applyDueLedgerEntries(userId);
     await captureNetWorth(userId);
@@ -446,6 +464,8 @@ extension DataTransferQueries on AppDatabase {
     required Map<String, PortfolioSale> remoteSales,
     required Map<String, InvestmentPurchase> localPurchases,
     required Map<String, InvestmentPurchase> remotePurchases,
+    required Map<String, DividendReceipt> localReceipts,
+    required Map<String, DividendReceipt> remoteReceipts,
   }) async {
     final mergedAccounts = await (select(
       accounts,
@@ -465,6 +485,12 @@ extension DataTransferQueries on AppDatabase {
     final mergedPurchases = {
       for (final row in await (select(
         investmentPurchases,
+      )..where((r) => r.userId.equals(userId))).get())
+        row.id: row,
+    };
+    final mergedReceipts = {
+      for (final row in await (select(
+        dividendReceipts,
       )..where((r) => r.userId.equals(userId))).get())
         row.id: row,
     };
@@ -500,6 +526,15 @@ extension DataTransferQueries on AppDatabase {
         ? 0
         : -purchase.cashAmount;
 
+    double receiptEffect(DividendReceipt? receipt, String accountId) =>
+        receipt == null ||
+            receipt.accountId != accountId ||
+            receipt.status != 'received' ||
+            receipt.ledgerEntryId.isNotEmpty ||
+            receipt.deletedAt != null
+        ? 0
+        : receipt.amount;
+
     for (final account in mergedAccounts) {
       final fromFile = balanceFromFile.contains(account.id);
       // A balance that existed on neither side has nothing to correct.
@@ -507,6 +542,7 @@ extension DataTransferQueries on AppDatabase {
       final keptEntries = fromFile ? remoteEntries : localEntries;
       final keptSales = fromFile ? remoteSales : localSales;
       final keptPurchases = fromFile ? remotePurchases : localPurchases;
+      final keptReceipts = fromFile ? remoteReceipts : localReceipts;
       var ledgerDelta = 0.0;
       for (final id in {...mergedEntries.keys, ...keptEntries.keys}) {
         ledgerDelta +=
@@ -524,6 +560,11 @@ extension DataTransferQueries on AppDatabase {
             purchaseEffect(mergedPurchases[id], account.id) -
             purchaseEffect(keptPurchases[id], account.id);
       }
+      for (final id in {...mergedReceipts.keys, ...keptReceipts.keys}) {
+        cashDelta +=
+            receiptEffect(mergedReceipts[id], account.id) -
+            receiptEffect(keptReceipts[id], account.id);
+      }
       if (ledgerDelta.abs() < 0.000001 && cashDelta.abs() < 0.000001) {
         continue;
       }
@@ -535,6 +576,54 @@ extension DataTransferQueries on AppDatabase {
           ),
         ),
       );
+    }
+  }
+
+  /// Bought or sold on two devices at once, a position keeps the quantity of
+  /// one of them. Where the merge brought both together, the quantity is
+  /// counted again from the purchases and sales.
+  Future<void> _recountHoldingsAfterMerge(
+    String userId,
+    Set<String> localIds,
+    Set<String> remoteIds,
+  ) async {
+    // Purchases and sales only one side knew.
+    final news = {
+      ...localIds.difference(remoteIds),
+      ...remoteIds.difference(localIds),
+    };
+    if (news.isEmpty) return;
+    final purchases =
+        await (select(investmentPurchases)..where(
+              (row) => row.userId.equals(userId) & row.deletedAt.isNull(),
+            ))
+            .get();
+    final sales = await (select(
+      portfolioSales,
+    )..where((row) => row.userId.equals(userId))).get();
+    final affected = {
+      for (final row in purchases)
+        if (news.contains(row.id)) row.investmentId,
+      for (final row in sales)
+        if (news.contains(row.id)) ?row.investmentId,
+    };
+    final positions = await (select(
+      investments,
+    )..where((row) => row.id.isIn(affected))).get();
+    for (final position in positions) {
+      if (isDeletedHolding(position)) continue;
+      final bought = purchases
+          .where((row) => row.investmentId == position.id)
+          .toList();
+      if (bought.isEmpty) continue;
+      final held =
+          bought.fold<double>(0, (sum, row) => sum + row.quantity) -
+          sales
+              .where((row) => row.investmentId == position.id)
+              .fold<double>(0, (sum, row) => sum + row.quantity);
+      // Nothing to correct, or both devices sold more than there was.
+      if (held < -1e-9 || (held - position.quantity).abs() < 1e-6) continue;
+      await _recalculateInvestmentFromPurchases(position.id, userId);
     }
   }
 

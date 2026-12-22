@@ -5,16 +5,14 @@ extension AccountQueries on AppDatabase {
   /// Books entries whose date has arrived since the app was opened.
   Future<void> applyDueLedgerEntries(String userId) async {
     await applyStandingOrders(userId);
-    if (await _applyDueLedgerEntries(userId)) {
-      await captureNetWorth(userId);
-    }
+    final due = await _applyDueLedgerEntries(userId);
+    if (await _refreshBalances(userId) || due) await captureNetWorth(userId);
   }
 
   Stream<List<Account>> watchAccounts(String userId) async* {
     await applyStandingOrders(userId);
-    if (await _applyDueLedgerEntries(userId)) {
-      await captureNetWorth(userId);
-    }
+    final due = await _applyDueLedgerEntries(userId);
+    if (await _refreshBalances(userId) || due) await captureNetWorth(userId);
     yield* (select(accounts)
           ..where((row) => row.userId.equals(userId) & row.deletedAt.isNull())
           ..orderBy([
@@ -69,6 +67,12 @@ extension AccountQueries on AppDatabase {
           1;
       valueToSave = value.copyWith(displayOrder: Value(nextOrder));
     }
+    // Read first: a balance recorded for a past day must not replace a newer
+    // one.
+    final superseded =
+        old != null &&
+        balanceEffectiveAt != null &&
+        await _hasNewerBalance(old.id, balanceEffectiveAt);
     await transaction(() async {
       await into(accounts).insertOnConflictUpdate(valueToSave);
       if (balanceEffectiveAt != null) {
@@ -86,6 +90,15 @@ extension AccountQueries on AppDatabase {
             createdAt: DateTime.now().toUtc(),
           ),
         );
+        if (superseded) {
+          await (update(accounts)..where((row) => row.id.equals(old.id))).write(
+            AccountsCompanion(
+              balance: Value(old.balance),
+              availableBalance: Value(old.availableBalance),
+            ),
+          );
+        }
+        await _refreshBalances(saved.userId, accountId: saved.id);
       }
     });
     await captureNetWorth(value.userId.value);
@@ -107,6 +120,7 @@ extension AccountQueries on AppDatabase {
             ))
             .getSingleOrNull();
     if (account == null) throw StateError('Das Konto wurde nicht gefunden.');
+    final superseded = await _hasNewerBalance(accountId, effectiveAt);
     await transaction(() async {
       await into(accountBalanceHistories).insert(
         AccountBalanceHistoriesCompanion.insert(
@@ -119,7 +133,7 @@ extension AccountQueries on AppDatabase {
           createdAt: DateTime.now().toUtc(),
         ),
       );
-      if (!effectiveAt.isAfter(DateTime.now())) {
+      if (!superseded && !effectiveAt.isAfter(DateTime.now())) {
         await (update(
           accounts,
         )..where((row) => row.id.equals(accountId))).write(
@@ -130,8 +144,108 @@ extension AccountQueries on AppDatabase {
           ),
         );
       }
+      await _refreshBalances(userId, accountId: accountId);
     });
     await captureNetWorth(userId);
+  }
+
+  /// Whether a balance valid after [effectiveAt] and until today exists.
+  Future<bool> _hasNewerBalance(String accountId, DateTime effectiveAt) async =>
+      (await (select(accountBalanceHistories)
+                ..limit(1)
+                ..where(
+                  (row) =>
+                      row.accountId.equals(accountId) &
+                      row.deletedAt.isNull() &
+                      row.effectiveAt.isBiggerThanValue(effectiveAt) &
+                      row.effectiveAt.isSmallerOrEqualValue(DateTime.now()),
+                ))
+              .get())
+          .isNotEmpty;
+
+  /// Brings the stored balances in line with [accountBalanceAt], the balance
+  /// shown everywhere. Accounts without a recorded balance keep the stored
+  /// one, there is nothing to derive it from. With [depotsOnly] household
+  /// accounts are left out, whose bookings keep the stored balance up to
+  /// date themselves. Returns whether a balance changed.
+  Future<bool> _refreshBalances(
+    String userId, {
+    String? accountId,
+    bool depotsOnly = false,
+  }) async {
+    final rows =
+        await (select(accounts)..where(
+              (row) =>
+                  row.userId.equals(userId) &
+                  row.deletedAt.isNull() &
+                  (accountId == null
+                      ? const Constant(true)
+                      : row.id.equals(accountId)) &
+                  (depotsOnly
+                      ? row.usageType.equals('portfolio')
+                      : const Constant(true)),
+            ))
+            .get();
+    if (rows.isEmpty) return false;
+    final ids = rows.map((row) => row.id).toList();
+    final now = DateTime.now();
+    final histories =
+        await (select(accountBalanceHistories)..where(
+              (row) =>
+                  row.accountId.isIn(ids) &
+                  row.deletedAt.isNull() &
+                  row.effectiveAt.isSmallerOrEqualValue(now),
+            ))
+            .get();
+    if (histories.isEmpty) return false;
+    final recorded = histories.map((row) => row.accountId).toSet();
+    final entries =
+        await (select(ledgerEntries)..where(
+              (row) => row.accountId.isIn(recorded) & row.deletedAt.isNull(),
+            ))
+            .get();
+    final positions = await (select(
+      investments,
+    )..where((row) => row.userId.equals(userId))).get();
+    final purchases =
+        await (select(investmentPurchases)..where(
+              (row) => row.userId.equals(userId) & row.deletedAt.isNull(),
+            ))
+            .get();
+    final sales = await (select(
+      portfolioSales,
+    )..where((row) => row.userId.equals(userId))).get();
+    final receipts =
+        await (select(dividendReceipts)..where(
+              (row) => row.userId.equals(userId) & row.deletedAt.isNull(),
+            ))
+            .get();
+    var changed = false;
+    for (final account in rows) {
+      if (!recorded.contains(account.id)) continue;
+      final balance = accountBalanceAt(
+        account: account,
+        date: now,
+        histories: histories,
+        entries: entries,
+        investments: positions,
+        purchases: purchases,
+        sales: sales,
+        receipts: receipts,
+      );
+      final delta = balance - account.balance;
+      if (delta.abs() < 0.000001) continue;
+      changed = true;
+      // Derived, not edited: updatedAt stays, so on sync a real change made
+      // on another device still wins.
+      await (update(accounts)..where((row) => row.id.equals(account.id))).write(
+        AccountsCompanion(
+          balance: Value(balance),
+          availableBalance: Value(account.availableBalance + delta),
+        ),
+      );
+    }
+    return changed;
   }
 
   Future<void> deleteAccountBalanceHistory(String id, String userId) async {
@@ -142,6 +256,7 @@ extension AccountQueries on AppDatabase {
         deletedAt: Value(DateTime.now().toUtc()),
       ),
     );
+    await _refreshBalances(userId);
     await captureNetWorth(userId);
   }
 
@@ -192,6 +307,7 @@ extension AccountQueries on AppDatabase {
                   (row) =>
                       row.userId.equals(userId) &
                       row.accountId.equals(accountId) &
+                      row.sourceType.isNotIn(const ['transfer', 'saving']) &
                       row.deletedAt.isNull(),
                 ))
               .getSingleOrNull() !=
@@ -291,6 +407,7 @@ extension AccountQueries on AppDatabase {
                   (row) =>
                       row.userId.equals(userId) &
                       row.accountId.equals(accountId) &
+                      row.sourceType.isNotIn(const ['transfer', 'saving']) &
                       row.deletedAt.isNull(),
                 ))
               .getSingleOrNull() ==

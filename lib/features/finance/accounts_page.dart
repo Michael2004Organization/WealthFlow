@@ -39,6 +39,9 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
     final sales =
         ref.watch(portfolioSalesProvider).valueOrNull ??
         const <PortfolioSale>[];
+    final receipts =
+        ref.watch(dividendReceiptsProvider).valueOrNull ??
+        const <DividendReceipt>[];
     return Padding(
       padding: const EdgeInsets.all(24),
       child: Center(
@@ -91,6 +94,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                               investments: investments,
                               purchases: purchases,
                               sales: sales,
+                              receipts: receipts,
                             ),
                             item.currency,
                           ),
@@ -276,6 +280,9 @@ class _AccountCard extends ConsumerWidget {
     final sales =
         ref.watch(portfolioSalesProvider).valueOrNull ??
         const <PortfolioSale>[];
+    final receipts =
+        ref.watch(dividendReceiptsProvider).valueOrNull ??
+        const <DividendReceipt>[];
     final currentBalance = accountBalanceAt(
       account: account,
       date: DateTime.now(),
@@ -284,6 +291,7 @@ class _AccountCard extends ConsumerWidget {
       investments: investments,
       purchases: purchases,
       sales: sales,
+      receipts: receipts,
     );
     return Card(
       child: InkWell(
