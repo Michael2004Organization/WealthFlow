@@ -149,6 +149,78 @@ extension AccountQueries on AppDatabase {
     await captureNetWorth(userId);
   }
 
+  /// Sets the balance of an account to [actual], what the bank shows now.
+  /// With [asBooking] the difference becomes a booking of today; otherwise
+  /// only the balance is recorded.
+  Future<void> reconcileAccount({
+    required String userId,
+    required String accountId,
+    required double actual,
+    bool asBooking = false,
+  }) async {
+    Future<Account?> read() =>
+        (select(accounts)..where(
+              (row) =>
+                  row.id.equals(accountId) &
+                  row.userId.equals(userId) &
+                  row.deletedAt.isNull(),
+            ))
+            .getSingleOrNull();
+    await transaction(() async {
+      await _refreshBalances(userId, accountId: accountId);
+      final account = await read();
+      if (account == null) {
+        throw StateError('Das Konto wurde nicht gefunden.');
+      }
+      final difference = actual - account.balance;
+      if (difference.abs() < .005) return;
+      final now = DateTime.now();
+      if (asBooking) {
+        await saveLedgerEntry(
+          LedgerEntriesCompanion.insert(
+            id: AppDatabase._uuid.v4(),
+            userId: userId,
+            bookingDate: DateTime(now.year, now.month, now.day),
+            amount: roundCents(difference.abs()),
+            isIncome: Value(difference > 0),
+            category: 'Sonstiges',
+            merchant: const Value('Kontoabgleich'),
+            description: const Value('Differenz zum Kontostand der Bank'),
+            accountId: Value(accountId),
+            createdAt: now.toUtc(),
+            updatedAt: now.toUtc(),
+          ),
+        );
+        return;
+      }
+      // A recorded balance is the opening balance of its day; the bookings
+      // of today come on top. So it is recorded without them.
+      Future<void> record(double balance) => saveAccountBalanceHistory(
+        userId: userId,
+        accountId: accountId,
+        effectiveAt: now,
+        balance: balance,
+        availableBalance: account.availableBalance + difference,
+      );
+      await record(actual);
+      final today = (await read())!.balance - actual;
+      if (today.abs() >= .005) {
+        await (delete(accountBalanceHistories)..where(
+              (row) =>
+                  row.accountId.equals(accountId) & row.effectiveAt.equals(now),
+            ))
+            .go();
+        await record(actual - today);
+      }
+      await (update(accounts)..where((row) => row.id.equals(accountId))).write(
+        AccountsCompanion(
+          availableBalance: Value(account.availableBalance + difference),
+        ),
+      );
+    });
+    await captureNetWorth(userId);
+  }
+
   /// Whether a balance valid after [effectiveAt] and until today exists.
   Future<bool> _hasNewerBalance(String accountId, DateTime effectiveAt) async =>
       (await (select(accountBalanceHistories)

@@ -473,4 +473,37 @@ void main() {
       expect(await _balance(database, 'giro'), 900);
     });
   });
+
+  group('Kontoabgleich', () {
+    setUp(() async {
+      await _account(database, 'giro', 'household');
+      await database.saveLedgerEntry(
+        _entry('heute', 'giro', 50).copyWith(bookingDate: Value(_today)),
+      );
+    });
+
+    test('übernimmt den Stand der Bank trotz heutiger Buchung', () async {
+      await database.reconcileAccount(
+        userId: 'u',
+        accountId: 'giro',
+        actual: 900,
+      );
+      expect(await _balance(database, 'giro'), closeTo(900, 1e-6));
+      expect((await _read(database, 'giro')).availableBalance, 900);
+    });
+
+    test('bucht die Differenz auf Wunsch', () async {
+      await database.reconcileAccount(
+        userId: 'u',
+        accountId: 'giro',
+        actual: 920.5,
+        asBooking: true,
+      );
+      expect(await _balance(database, 'giro'), closeTo(920.5, 1e-6));
+      final booking = await (database.select(
+        database.ledgerEntries,
+      )..where((row) => row.merchant.equals('Kontoabgleich'))).getSingle();
+      expect((booking.amount, booking.isIncome), (29.5, false));
+    });
+  });
 }

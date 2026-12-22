@@ -12,6 +12,7 @@ import '../../app/app_theme.dart';
 import '../../core/providers.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/save_feedback.dart';
+import 'reconcile_dialog.dart';
 
 class AccountsPage extends ConsumerStatefulWidget {
   const AccountsPage({super.key});
@@ -355,6 +356,13 @@ class _AccountCard extends ConsumerWidget {
                         onMoveDown?.call();
                       } else if (value == 'edit') {
                         await showAccountEditor(context, ref, account: account);
+                      } else if (value == 'reconcile') {
+                        await showReconcileDialog(
+                          context,
+                          ref,
+                          account: account,
+                          current: currentBalance,
+                        );
                       } else if (value == 'history') {
                         await _showBalanceHistory(context, ref, account);
                       } else if (value == 'delete' &&
@@ -401,6 +409,10 @@ class _AccountCard extends ConsumerWidget {
                       const PopupMenuItem(
                         value: 'edit',
                         child: Text('Bearbeiten'),
+                      ),
+                      const PopupMenuItem(
+                        value: 'reconcile',
+                        child: Text('Mit Bank abgleichen'),
                       ),
                       const PopupMenuItem(
                         value: 'history',
