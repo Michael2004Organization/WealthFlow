@@ -27,7 +27,11 @@ class AppShell extends ConsumerWidget {
   /// [selectShellDestination] throughout the app.
   static const _destinations = [
     _Destination('Cockpit', Icons.space_dashboard_outlined),
-    _Destination('Vermögen', Icons.show_chart_rounded),
+    _Destination(
+      'Konten & Depot',
+      Icons.account_balance_wallet_outlined,
+      short: 'Konten',
+    ),
     _Destination('Haushalt', Icons.receipt_long_outlined),
     _Destination('Statistik', Icons.query_stats_rounded),
     _Destination('Rechner', Icons.calculate_outlined),
@@ -96,12 +100,16 @@ class AppShell extends ConsumerWidget {
 }
 
 class _Destination {
-  const _Destination(this.label, this.icon);
+  const _Destination(this.label, this.icon, {String? short})
+    : short = short ?? label;
   final String label;
   final IconData icon;
+
+  /// Label in the phone's bottom bar, where space is tight.
+  final String short;
 }
 
-/// Cockpit · Haushalt · + · Vermögen · Mehr. Statistik, Rechner and
+/// Cockpit · Haushalt · + · Konten · Mehr. Statistik, Rechner and
 /// Fahrzeuge are opened from "Mehr" on phones.
 class _PhoneNavigation extends ConsumerWidget {
   const _PhoneNavigation({required this.selected});
@@ -145,7 +153,7 @@ class _PhoneNavigation extends ConsumerWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  destination.label,
+                  destination.short,
                   maxLines: 1,
                   style: TextStyle(
                     fontSize: 11,

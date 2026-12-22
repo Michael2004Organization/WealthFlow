@@ -149,6 +149,29 @@ void main() {
       await tester.runAsync(database.close);
     });
   }
+  testWidgets('switching to income puts the cursor in the amount', (
+    tester,
+  ) async {
+    final database = await pumpHousehold(tester, const Size(1280, 900));
+    await tester.tap(find.byIcon(Icons.add_circle_rounded));
+    await tester.pumpAndSettle();
+    // Move the focus away from the amount first.
+    await tester.tap(find.widgetWithText(TextFormField, 'Händler / Quelle'));
+    await tester.pump();
+
+    await tester.tap(find.text('Einnahme'));
+    await tester.pumpAndSettle();
+
+    final amount = tester.widget<EditableText>(
+      find.descendant(
+        of: find.byKey(const Key('entry-amount')),
+        matching: find.byType(EditableText),
+      ),
+    );
+    expect(amount.focusNode.hasFocus, isTrue);
+    await tester.runAsync(database.close);
+  });
+
   testWidgets('editing one side of a transfer updates both sides', (
     tester,
   ) async {

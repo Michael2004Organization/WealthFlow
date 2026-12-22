@@ -147,9 +147,9 @@ Future<void> _showPhysicalAssetEditor(
                     items:
                         const [
                               'Edelmetall',
-                              'Schmuck',
                               'Kunst',
                               'Sammlerstück',
+                              'Schmuck',
                               'Sonstiges',
                             ]
                             .map(

@@ -216,33 +216,59 @@ class _Tile extends StatelessWidget {
 
 /// Lays [children] out as a wrapping grid; each child spans `flex` of
 /// [columns] columns and takes the full width below [columns] == 1.
+/// Tiles in rows of [columns] units. Tiles in one row share the height of
+/// the tallest, so the cockpit reads as an even grid.
 class _Grid extends StatelessWidget {
   const _Grid({required this.columns, required this.children});
 
   final int columns;
   final List<(int flex, Widget child)> children;
 
+  static const gap = 14.0;
+
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      const gap = 14.0;
-      final unit = (constraints.maxWidth - gap * (columns - 1)) / columns;
-      return Wrap(
-        spacing: gap,
-        runSpacing: gap,
-        children: [
-          for (final (flex, child) in children)
-            SizedBox(
-              width: columns == 1
-                  ? constraints.maxWidth
-                  : unit * flex.clamp(1, columns) +
-                        gap * (flex.clamp(1, columns) - 1),
-              child: child,
+  Widget build(BuildContext context) {
+    final rows = <List<(int, Widget)>>[];
+    var used = columns;
+    for (final (flex, child) in children) {
+      final span = flex.clamp(1, columns);
+      if (used + span > columns) {
+        rows.add([]);
+        used = 0;
+      }
+      rows.last.add((span, child));
+      used += span;
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (index, row) in rows.indexed) ...[
+          if (index > 0) const SizedBox(height: gap),
+          if (row.length == 1 && row.single.$1 == columns)
+            row.single.$2
+          else
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, (span, child)) in row.indexed) ...[
+                    if (i > 0) const SizedBox(width: gap),
+                    Expanded(flex: span, child: child),
+                  ],
+                  // Keeps a short last row at its column width.
+                  if (row.fold<int>(0, (sum, item) => sum + item.$1) < columns)
+                    Spacer(
+                      flex:
+                          columns -
+                          row.fold<int>(0, (sum, item) => sum + item.$1),
+                    ),
+                ],
+              ),
             ),
         ],
-      );
-    },
-  );
+      ],
+    );
+  }
 }
 
 // ─── Tiles ──────────────────────────────────────────────────────────────────
@@ -356,12 +382,13 @@ class _Progress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(height / 2);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        return SizedBox(
-          height: height + 4,
-          child: Stack(
+    // The fixed height lets the grid measure rows without the LayoutBuilder.
+    return SizedBox(
+      height: height + 4,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          return Stack(
             alignment: Alignment.centerLeft,
             children: [
               Container(
@@ -379,9 +406,9 @@ class _Progress extends StatelessWidget {
                   child: Container(width: 2, height: height + 4, color: color),
                 ),
             ],
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }
@@ -410,7 +437,7 @@ class _NetWorthTile extends ConsumerWidget {
             children: [
               Text(
                 _hidden(ref, money(data.netWorth)),
-                style: _number(context, 34),
+                style: _number(context, 30),
               ),
               if (change != null)
                 Text(
@@ -517,7 +544,7 @@ class _ReviewTile extends ConsumerWidget {
             '$count',
             style: _number(
               context,
-              36,
+              30,
               color: count == 0 ? colors.muted : colors.expense,
             ),
           ),
@@ -631,49 +658,64 @@ class _CashflowTile extends ConsumerWidget {
                     children: [
                       for (final month in months)
                         Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 5),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                Expanded(
-                                  child: Row(
-                                    crossAxisAlignment: CrossAxisAlignment.end,
-                                    children: [
-                                      for (final (value, color) in [
-                                        (month.income, colors.income),
-                                        (month.expenses, colors.expense),
-                                      ])
-                                        Expanded(
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 1.5,
-                                            ),
-                                            child: FractionallySizedBox(
-                                              heightFactor: (value / peak)
-                                                  .clamp(.02, 1),
-                                              child: Container(
-                                                decoration: BoxDecoration(
-                                                  color: color,
-                                                  borderRadius:
-                                                      BorderRadius.circular(5),
+                          child: Tooltip(
+                            message:
+                                '${month.label}\n'
+                                'Einnahmen: ${money(month.income)}\n'
+                                'Ausgaben: ${money(month.expenses)}\n'
+                                'Saldo: ${money(month.income - month.expenses)}',
+                            triggerMode: TooltipTriggerMode.tap,
+                            waitDuration: const Duration(milliseconds: 200),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                              ),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  Expanded(
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.end,
+                                      children: [
+                                        for (final (value, color) in [
+                                          (month.income, colors.income),
+                                          (month.expenses, colors.expense),
+                                        ])
+                                          Expanded(
+                                            child: Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 1.5,
+                                                  ),
+                                              child: FractionallySizedBox(
+                                                heightFactor: (value / peak)
+                                                    .clamp(.02, 1),
+                                                child: Container(
+                                                  decoration: BoxDecoration(
+                                                    color: color,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          5,
+                                                        ),
+                                                  ),
                                                 ),
                                               ),
                                             ),
                                           ),
-                                        ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  month.label,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: colors.muted,
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    month.label,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: colors.muted,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
