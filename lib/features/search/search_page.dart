@@ -410,10 +410,10 @@ _Command _more(String title, IconData icon, String key, String keywords) =>
     );
 
 _Command _design(DesignChoice choice) => _Command(
-  'Design: ${choice.label}',
-  'Aussehen der App wechseln',
+  'Ansicht: ${choice.label}',
+  'Hell, Dunkel oder wie das System',
   Icons.palette_outlined,
-  'design theme farbe aussehen ${choice.storedValue}',
+  'ansicht design theme ${choice.label.toLowerCase()} ${choice.storedValue}',
   (_, ref) => saveDesignChoice(ref, choice),
 );
 

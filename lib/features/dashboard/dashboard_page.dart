@@ -14,7 +14,6 @@ import 'package:wealthflow_core/finance/portfolio_tax_summary.dart';
 
 import '../../app/app_lifecycle_guard.dart';
 import '../../app/app_theme.dart';
-import '../../app/design.dart';
 import '../../app/app_shell.dart' show desktopBreakpoint;
 import '../../core/providers.dart';
 import '../../core/security/device_security.dart';
@@ -22,7 +21,6 @@ import '../finance/allocation_card.dart';
 import 'cockpit.dart';
 import 'insight_cards.dart';
 import '../finance/dividend_prompt.dart';
-import '../household/budgets_page.dart';
 import '../household/cashflow_page.dart';
 import '../household/standing_orders_page.dart';
 import '../household/subscriptions_page.dart';
@@ -235,20 +233,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         .where((snapshot) => !snapshot.capturedAt.isAfter(previousMonthEnd))
         .lastOrNull;
     final now = DateTime.now();
-    final plannedExpenses =
-        thisMonth
-            .where((entry) => !entry.isIncome && entry.bookingDate.isAfter(now))
-            .fold<double>(0, (sum, entry) => sum + entry.amount) +
-        plannedStandingOrderBookings(
-              standingOrders,
-              // Only due dates inside the shown month.
-              after: _selectedMonth.isAfter(now)
-                  ? DateTime(_selectedMonth.year, _selectedMonth.month, 0)
-                  : now,
-              through: monthEnd,
-            )
-            .where((item) => item.order.kind != 'income')
-            .fold<double>(0, (sum, item) => sum + item.order.amount);
     final positions = investments
         .where(
           (item) =>
@@ -263,52 +247,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         .length;
     final width = MediaQuery.sizeOf(context).width;
     final padding = width < 600 ? 16.0 : 24.0;
-    final hero = _NetWorthHero(
-      netWorth: netWorth,
-      change: previousSnapshot == null
-          ? null
-          : netWorth - previousSnapshot.totalNetWorth,
-      previousMonth: monthNames[previousMonthEnd.month - 1],
-      accounts: accountBalance,
-      portfolio: portfolio,
-      snapshots: snapshots,
-      onTap: () => openFinance(ref, 0),
-    );
-    final month = _MonthCard(
-      month: _selectedMonth,
-      income: income,
-      expenses: expenses,
-      planned: plannedExpenses,
-      onTap: () => selectShellDestination(ref, ShellPage.household),
-    );
-    final recent = _RecentEntries(
-      entries: entries,
-      onShowAll: () => selectShellDestination(ref, ShellPage.household),
-    );
-    final previousMonth = DateTime(
-      _selectedMonth.year,
-      _selectedMonth.month - 1,
-    );
-    final budgetCard = budgets.isEmpty
-        ? null
-        : _BudgetsCard(
-            progress: buildBudgetProgress(budgets, entries, _selectedMonth),
-            // In the first week a short look back at the month before.
-            review:
-                now.day <= 7 &&
-                    _selectedMonth.year == now.year &&
-                    _selectedMonth.month == now.month
-                ? (
-                    month: previousMonth,
-                    progress: buildBudgetProgress(
-                      budgets,
-                      entries,
-                      previousMonth,
-                    ),
-                  )
-                : null,
-            onShowAll: () => openMore(ref, 'budgets'),
-          );
     final receipts = ref.watch(dividendReceiptsProvider).valueOrNull;
     // Asked only once the confirmations are loaded, so nothing flashes.
     final pendingPayouts = receipts == null
@@ -321,20 +259,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
             receipts,
             today: now,
           );
-    final upcoming = _Upcoming(
-      entries: entries,
-      standingOrders: plannedStandingOrderBookings(
-        standingOrders,
-        after: now,
-        through: now.add(const Duration(days: 45)),
-      ),
-      dividends: [
-        ...projectionFor(now.year),
-        if (now.month == 12) ...projectionFor(now.year + 1),
-      ].where((payment) => payment.paymentDateKnown).toList(),
-    );
 
-    final design = DesignStyle.of(context).design;
     final cockpit = _buildCockpitData(
       now: now,
       accounts: accounts,
@@ -452,64 +377,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                         remaining,
                         converter,
                       ),
-                    );
-                  },
-                ),
-              // Bento and Terminal show all of this inside the cockpit; the
-              // classic design keeps its familiar cards below.
-              if (design == AppDesign.classic)
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    const gap = 16.0;
-                    if (constraints.maxWidth < 980) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          hero,
-                          const SizedBox(height: gap),
-                          month,
-                          if (budgetCard != null) ...[
-                            const SizedBox(height: gap),
-                            budgetCard,
-                          ],
-                          const SizedBox(height: gap),
-                          recent,
-                          const SizedBox(height: gap),
-                          upcoming,
-                        ],
-                      );
-                    }
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          flex: 3,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              hero,
-                              const SizedBox(height: gap),
-                              recent,
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: gap),
-                        Expanded(
-                          flex: 2,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              month,
-                              if (budgetCard != null) ...[
-                                const SizedBox(height: gap),
-                                budgetCard,
-                              ],
-                              const SizedBox(height: gap),
-                              upcoming,
-                            ],
-                          ),
-                        ),
-                      ],
                     );
                   },
                 ),

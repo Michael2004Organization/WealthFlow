@@ -33,13 +33,12 @@ class _WealthFlowAppState extends ConsumerState<WealthFlowApp> {
     });
     final auth = ref.watch(authControllerProvider);
     final themeMode = ref.watch(themeModeProvider);
-    final design = ref.watch(designProvider);
     return MaterialApp(
       navigatorKey: _navigator,
       title: 'WealthFlow',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(design),
-      darkTheme: AppTheme.dark(design),
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
       themeMode: themeMode,
       locale: const Locale('de', 'DE'),
       supportedLocales: const [Locale('de', 'DE')],

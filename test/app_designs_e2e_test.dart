@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wealthflow/app/app_shell.dart';
 import 'package:wealthflow/app/app_theme.dart';
-import 'package:wealthflow/app/design.dart';
 import 'package:wealthflow/core/providers.dart';
 import 'package:wealthflow/core/security/secure_session_store.dart';
 import 'package:wealthflow_core/database/app_database.dart';
@@ -129,10 +128,9 @@ Future<ProviderContainer> _pumpApp(
       container: container,
       child: Consumer(
         builder: (context, ref, _) {
-          final design = ref.watch(designProvider);
           return MaterialApp(
-            theme: AppTheme.light(design),
-            darkTheme: AppTheme.dark(design),
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
             themeMode: ref.watch(themeModeProvider),
             home: const AppShell(),
           );
@@ -147,8 +145,8 @@ Future<ProviderContainer> _pumpApp(
   return container;
 }
 
-DesignStyle _currentStyle(WidgetTester tester) =>
-    DesignStyle.of(tester.element(find.byType(AppShell)));
+Brightness _currentBrightness(WidgetTester tester) =>
+    Theme.of(tester.element(find.byType(AppShell))).brightness;
 
 void main() {
   setUp(() {
@@ -156,7 +154,7 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
   });
 
-  for (final mode in ['bento', 'terminal', 'light', 'dark']) {
+  for (final mode in ['light', 'dark']) {
     for (final size in const [Size(390, 844), Size(1440, 900)]) {
       testWidgets('all pages build in $mode at ${size.width.toInt()} px', (
         tester,
@@ -166,7 +164,10 @@ void main() {
         await _pumpApp(tester, database, size);
 
         expect(tester.takeException(), isNull);
-        expect(_currentStyle(tester).design, DesignChoice.parse(mode).design);
+        expect(
+          _currentBrightness(tester),
+          mode == 'light' ? Brightness.light : Brightness.dark,
+        );
         // The cockpit's main figure is on the start page.
         expect(
           find.textContaining(RegExp('frei bis', caseSensitive: false)),
@@ -177,30 +178,30 @@ void main() {
     }
   }
 
-  testWidgets('the palette button switches the design and stores it', (
+  testWidgets('the brightness button switches to dark and stores it', (
     tester,
   ) async {
     final database = await _seed('light');
     addTearDown(() => tester.runAsync(database.close));
     await _pumpApp(tester, database, const Size(1440, 900));
-    expect(_currentStyle(tester).design, AppDesign.classic);
+    expect(_currentBrightness(tester), Brightness.light);
 
-    await tester.tap(find.byTooltip('Design wechseln').first);
+    await tester.tap(find.byTooltip('Hell oder Dunkel').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Terminal').last);
+    await tester.tap(find.text('Dunkel').last);
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
 
-    expect(_currentStyle(tester).design, AppDesign.terminal);
-    expect((await database.preferencesFor(_userId)).themeMode, 'terminal');
+    expect(_currentBrightness(tester), Brightness.dark);
+    expect((await database.preferencesFor(_userId)).themeMode, 'dark');
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('quick entry books on the household account, with undo', (
     tester,
   ) async {
-    final database = await _seed('bento');
+    final database = await _seed('dark');
     addTearDown(() => tester.runAsync(database.close));
     await _pumpApp(tester, database, const Size(1440, 900));
 
@@ -234,8 +235,8 @@ void main() {
     expect(entries.where((e) => e.merchant == 'Bäcker'), isEmpty);
   });
 
-  testWidgets('Strg+K books, switches design and opens pages', (tester) async {
-    final database = await _seed('bento');
+  testWidgets('Strg+K books, switches to dark and opens pages', (tester) async {
+    final database = await _seed('dark');
     addTearDown(() => tester.runAsync(database.close));
     final container = await _pumpApp(tester, database, const Size(1440, 900));
 
@@ -262,14 +263,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(moreDestinationProvider), 'trash');
 
-    await command('design terminal');
+    await command('ansicht dunkel');
     await tester.pumpAndSettle();
-    expect(container.read(designProvider), AppDesign.terminal);
+    expect(container.read(themeModeProvider), ThemeMode.dark);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('privacy button hides cockpit amounts', (tester) async {
-    final database = await _seed('bento');
+    final database = await _seed('dark');
     addTearDown(() => tester.runAsync(database.close));
     await _pumpApp(tester, database, const Size(1440, 900));
     expect(find.text('•••• €'), findsNothing);

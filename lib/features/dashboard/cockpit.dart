@@ -110,7 +110,7 @@ class CockpitSecurity {
       DateTime.now().difference(lastBackup!) < const Duration(days: 7);
 }
 
-/// The cockpit in the layout of the current design.
+/// The cockpit: "Frei bis Monatsende" as the eye-catcher, then tiles.
 class Cockpit extends ConsumerWidget {
   const Cockpit({required this.data, super.key});
 
@@ -118,16 +118,9 @@ class Cockpit extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final design = DesignStyle.of(context).design;
     return LayoutBuilder(
-      builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 900;
-        return switch (design) {
-          AppDesign.bento => _BentoCockpit(data: data, wide: wide),
-          AppDesign.terminal => _TerminalCockpit(data: data, wide: wide),
-          AppDesign.classic => _ClassicCockpit(data: data, wide: wide),
-        };
-      },
+      builder: (context, constraints) =>
+          _CockpitLayout(data: data, wide: constraints.maxWidth >= 900),
     );
   }
 }
@@ -147,18 +140,16 @@ TextStyle _number(BuildContext context, double size, {Color? color}) {
   final style = DesignStyle.of(context);
   return TextStyle(
     fontFamily: style.numberFont,
-    fontSize: style.design == AppDesign.terminal ? size * .92 : size,
-    fontWeight: style.design == AppDesign.terminal
-        ? FontWeight.w700
-        : FontWeight.w800,
-    letterSpacing: style.design == AppDesign.terminal ? -1 : -size / 40,
+    fontSize: size,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -size / 40,
     height: 1.05,
     color: color,
     fontFeatures: AppTheme.tabular,
   );
 }
 
-/// Small caption above a tile's content: uppercase in Terminal.
+/// Small caption above a tile's content.
 class _Label extends StatelessWidget {
   const _Label(this.text, {this.color});
 
@@ -167,15 +158,11 @@ class _Label extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = DesignStyle.of(context);
     final colors = WealthColors.of(context);
-    final terminal = style.design == AppDesign.terminal;
     return Text(
-      terminal ? text.toUpperCase() : text,
+      text,
       style: TextStyle(
-        fontFamily: terminal ? style.numberFont : null,
-        fontSize: terminal ? 11 : 13,
-        letterSpacing: terminal ? 1.2 : 0,
+        fontSize: 13,
         fontWeight: FontWeight.w600,
         color: color ?? colors.muted,
       ),
@@ -183,7 +170,7 @@ class _Label extends StatelessWidget {
   }
 }
 
-/// Surface of one tile in the look of the design.
+/// Surface of one tile: a thin line, or a soft fill when [color] is set.
 class _Tile extends StatelessWidget {
   const _Tile({
     required this.child,
@@ -206,11 +193,7 @@ class _Tile extends StatelessWidget {
     final border = style.outlinedCards && color == null
         ? Border.all(color: colors.border)
         : null;
-    final background =
-        color ??
-        (style.design == AppDesign.terminal
-            ? Colors.transparent
-            : scheme.surface);
+    final background = color ?? scheme.surface;
     return Semantics(
       label: semanticLabel,
       button: onTap != null,
@@ -221,7 +204,7 @@ class _Tile extends StatelessWidget {
           borderRadius: radius,
           onTap: onTap,
           child: Container(
-            padding: EdgeInsets.all(style.design == AppDesign.bento ? 20 : 18),
+            padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(borderRadius: radius, border: border),
             child: child,
           ),
@@ -273,15 +256,13 @@ class _FreeTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final style = DesignStyle.of(context);
     final colors = WealthColors.of(context);
     final free = data.free;
-    final terminal = style.design == AppDesign.terminal;
-    final onHero = terminal ? colors.income : colors.onHero;
-    final muted = terminal ? colors.muted : colors.onHero.withValues(alpha: .9);
+    final onHero = colors.onHero;
+    final muted = colors.onHero.withValues(alpha: .9);
     final negative = free.free < 0;
     return _Tile(
-      color: terminal ? null : colors.hero,
+      color: colors.hero,
       semanticLabel: 'Frei bis Monatsende',
       onTap: () => selectShellDestination(ref, ShellPage.household),
       child: Column(
@@ -309,11 +290,7 @@ class _FreeTile extends ConsumerWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               _hidden(ref, money(free.free)),
-              style: _number(
-                context,
-                large ? 52 : 40,
-                color: negative && terminal ? colors.expense : onHero,
-              ),
+              style: _number(context, large ? 52 : 40, color: onHero),
             ),
           ),
           const SizedBox(height: 8),
@@ -334,10 +311,8 @@ class _FreeTile extends ConsumerWidget {
           _Progress(
             value: free.budgetUse ?? free.monthProgress,
             marker: free.monthProgress,
-            color: terminal ? colors.income : colors.onHero,
-            track: terminal
-                ? colors.border
-                : colors.onHero.withValues(alpha: .25),
+            color: colors.onHero,
+            track: colors.onHero.withValues(alpha: .25),
           ),
           const SizedBox(height: 6),
           Row(
@@ -380,8 +355,7 @@ class _Progress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final terminal = DesignStyle.of(context).design == AppDesign.terminal;
-    final radius = BorderRadius.circular(terminal ? 0 : height / 2);
+    final radius = BorderRadius.circular(height / 2);
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
@@ -465,8 +439,7 @@ class _NetWorthTile extends ConsumerWidget {
                     painter: _LinePainter(
                       values: data.netWorthHistory,
                       color: colors.income,
-                      fill:
-                          DesignStyle.of(context).design != AppDesign.terminal,
+                      fill: true,
                     ),
                   ),
           ),
@@ -530,10 +503,9 @@ class _ReviewTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = WealthColors.of(context);
-    final terminal = DesignStyle.of(context).design == AppDesign.terminal;
     final count = data.review.fold<int>(0, (sum, item) => sum + item.count);
     return _Tile(
-      color: count == 0 || terminal ? null : colors.expenseSoft,
+      color: count == 0 ? null : colors.neutralSoft,
       semanticLabel: 'Zu prüfen: $count',
       onTap: count == 0 ? null : () => data.review.first.onOpen(ref),
       child: Column(
@@ -582,6 +554,7 @@ class _SavingsTile extends StatelessWidget {
     final colors = WealthColors.of(context);
     final rate = data.savingsRate;
     return _Tile(
+      color: colors.incomeSoft,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -616,7 +589,6 @@ class _CashflowTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = WealthColors.of(context);
-    final terminal = DesignStyle.of(context).design == AppDesign.terminal;
     final months = data.cashflow;
     final peak = months.fold<double>(
       1,
@@ -684,9 +656,7 @@ class _CashflowTile extends ConsumerWidget {
                                                 decoration: BoxDecoration(
                                                   color: color,
                                                   borderRadius:
-                                                      BorderRadius.circular(
-                                                        terminal ? 0 : 5,
-                                                      ),
+                                                      BorderRadius.circular(5),
                                                 ),
                                               ),
                                             ),
@@ -728,6 +698,7 @@ class _DueTile extends ConsumerWidget {
     final style = DesignStyle.of(context);
     final items = data.due.take(limit).toList();
     return _Tile(
+      color: colors.expenseSoft,
       onTap: () => openMore(ref, 'standingOrders'),
       semanticLabel: 'Als Nächstes fällig',
       child: Column(
@@ -1055,11 +1026,8 @@ class _QuickEntryFieldState extends ConsumerState<QuickEntryField> {
   Widget build(BuildContext context) {
     final colors = WealthColors.of(context);
     final style = DesignStyle.of(context);
-    final terminal = style.design == AppDesign.terminal;
     final preview = _controller.text.trim().isEmpty ? null : _parse();
-    final radius = BorderRadius.circular(
-      style.design == AppDesign.bento ? 28 : style.radiusControl,
-    );
+    final radius = BorderRadius.circular(style.radiusControl);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1069,15 +1037,9 @@ class _QuickEntryFieldState extends ConsumerState<QuickEntryField> {
           textInputAction: TextInputAction.done,
           onChanged: (_) => setState(() {}),
           onSubmitted: (_) => _submit(),
-          style: terminal
-              ? TextStyle(fontFamily: style.numberFont, fontSize: 15)
-              : null,
           decoration: InputDecoration(
             hintText: 'Was ist passiert? z. B. „12,50 Bäcker bar“',
-            prefixIcon: Icon(
-              terminal ? Icons.chevron_right_rounded : Icons.add_rounded,
-              color: colors.income,
-            ),
+            prefixIcon: Icon(Icons.add_rounded, color: colors.income),
             suffixIcon: IconButton(
               tooltip: 'Buchen',
               onPressed: _controller.text.trim().isEmpty ? null : _submit,
@@ -1086,9 +1048,7 @@ class _QuickEntryFieldState extends ConsumerState<QuickEntryField> {
             border: OutlineInputBorder(borderRadius: radius),
             enabledBorder: OutlineInputBorder(
               borderRadius: radius,
-              borderSide: BorderSide(
-                color: terminal ? colors.income : colors.border,
-              ),
+              borderSide: BorderSide(color: colors.border),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: radius,
@@ -1102,11 +1062,7 @@ class _QuickEntryFieldState extends ConsumerState<QuickEntryField> {
             child: Text(
               '→ ${money(preview.amount)} · ${preview.summary}'
               '${preview.categoryLearned ? ' (gelernt)' : ''}',
-              style: TextStyle(
-                fontSize: 12,
-                color: colors.income,
-                fontFamily: terminal ? style.numberFont : null,
-              ),
+              style: TextStyle(fontSize: 12, color: colors.income),
             ),
           ),
       ],
@@ -1116,9 +1072,10 @@ class _QuickEntryFieldState extends ConsumerState<QuickEntryField> {
 
 // ─── Layouts ────────────────────────────────────────────────────────────────
 
-/// B2 Bento: tiles of different sizes, petrol hero.
-class _BentoCockpit extends StatelessWidget {
-  const _BentoCockpit({required this.data, required this.wide});
+/// One layout for phone and PC: the filled "Frei" tile first, soft
+/// colored tiles for savings, open tasks and what is due.
+class _CockpitLayout extends StatelessWidget {
+  const _CockpitLayout({required this.data, required this.wide});
 
   final CockpitData data;
   final bool wide;
@@ -1130,11 +1087,11 @@ class _BentoCockpit extends StatelessWidget {
         columns: 2,
         children: [
           (2, _FreeTile(data: data, large: false)),
-          (2, const QuickEntryField()),
-          (1, _ReviewTile(data: data)),
           (1, _SavingsTile(data: data)),
-          (2, _NetWorthTile(data: data, chartHeight: 70)),
+          (1, _ReviewTile(data: data)),
+          (2, const QuickEntryField()),
           (2, _DueTile(data: data, limit: 3)),
+          (2, _NetWorthTile(data: data, chartHeight: 70)),
           (2, _BudgetsTile(data: data, limit: 3)),
           (2, _SecurityTile(data: data)),
         ],
@@ -1143,173 +1100,29 @@ class _BentoCockpit extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(flex: 4, child: _FreeTile(data: data)),
-            const SizedBox(width: 14),
-            Expanded(flex: 5, child: _NetWorthTile(data: data)),
-            const SizedBox(width: 14),
-            Expanded(
-              flex: 3,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _ReviewTile(data: data),
-                  const SizedBox(height: 14),
-                  _SavingsTile(data: data),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        const QuickEntryField(),
-        const SizedBox(height: 14),
         _Grid(
-          columns: 12,
+          columns: 5,
           children: [
-            (5, _CashflowTile(data: data)),
-            (4, _DueTile(data: data)),
-            (3, _SecurityTile(data: data)),
-            (6, _BudgetsTile(data: data)),
-            (6, _RecentTile(data: data, limit: 4)),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-/// B3 Terminal: status line, command line, figures in a row, columns.
-class _TerminalCockpit extends ConsumerWidget {
-  const _TerminalCockpit({required this.data, required this.wide});
-
-  final CockpitData data;
-  final bool wide;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final colors = WealthColors.of(context);
-    final style = DesignStyle.of(context);
-    final security = data.security;
-    final mono = TextStyle(
-      fontFamily: style.numberFont,
-      fontSize: 12,
-      color: colors.muted,
-    );
-    final status = Wrap(
-      spacing: 18,
-      runSpacing: 4,
-      children: [
-        Text.rich(
-          TextSpan(
-            children: [
-              WidgetSpan(
-                alignment: PlaceholderAlignment.middle,
-                child: Container(
-                  width: 8,
-                  height: 8,
-                  color: security.ok ? colors.income : colors.warning,
-                ),
-              ),
-              TextSpan(text: security.ok ? '  sicher' : '  prüfen'),
-            ],
-          ),
-          style: mono,
-        ),
-        Text(
-          security.appLock
-              ? 'sperre ${security.lockAfter.inSeconds}s'
-              : 'sperre aus',
-          style: mono,
-        ),
-        Text(
-          security.lastBackup == null
-              ? 'keine sicherung'
-              : 'sicherung ${_shortDate(security.lastBackup!.toLocal())}',
-          style: mono,
-        ),
-        Text(security.serverConnected ? 'server ok' : 'lokal', style: mono),
-      ],
-    );
-    final figures = _Grid(
-      columns: wide ? 12 : 2,
-      children: [
-        (wide ? 5 : 2, _FreeTile(data: data, large: wide)),
-        (wide ? 3 : 1, _NetWorthTile(data: data, chartHeight: 46)),
-        (wide ? 2 : 1, _SavingsTile(data: data)),
-        (wide ? 2 : 2, _ReviewTile(data: data)),
-      ],
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        status,
-        const SizedBox(height: 12),
-        const QuickEntryField(),
-        const SizedBox(height: 14),
-        figures,
-        const SizedBox(height: 14),
-        _Grid(
-          columns: wide ? 3 : 1,
-          children: [
-            (1, _RecentTile(data: data, limit: 6)),
-            (
-              1,
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _DueTile(data: data),
-                  const SizedBox(height: 14),
-                  _BudgetsTile(data: data),
-                ],
-              ),
-            ),
-            (1, _CashflowTile(data: data)),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-/// B4 Hell & Dunkel: the big free amount, quick entry and what needs a look.
-/// The familiar overview cards follow below on the dashboard.
-class _ClassicCockpit extends StatelessWidget {
-  const _ClassicCockpit({required this.data, required this.wide});
-
-  final CockpitData data;
-  final bool wide;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      if (wide)
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(flex: 3, child: _FreeTile(data: data)),
-            const SizedBox(width: 16),
-            Expanded(flex: 2, child: _ReviewTile(data: data)),
-            const SizedBox(width: 16),
-            Expanded(flex: 2, child: _SecurityTile(data: data)),
-          ],
-        )
-      else ...[
-        _FreeTile(data: data, large: false),
-        const SizedBox(height: 12),
-        _Grid(
-          columns: 2,
-          children: [
+            (2, _FreeTile(data: data)),
+            (1, _NetWorthTile(data: data, chartHeight: 46)),
+            (1, _SavingsTile(data: data)),
             (1, _ReviewTile(data: data)),
-            (1, _SecurityTile(data: data)),
+          ],
+        ),
+        const SizedBox(height: 14),
+        const QuickEntryField(),
+        const SizedBox(height: 14),
+        _Grid(
+          columns: 4,
+          children: [
+            (2, _CashflowTile(data: data)),
+            (1, _DueTile(data: data)),
+            (1, _BudgetsTile(data: data)),
+            (2, _RecentTile(data: data, limit: 4)),
+            (2, _SecurityTile(data: data)),
           ],
         ),
       ],
-      const SizedBox(height: 14),
-      const QuickEntryField(),
-    ],
-  );
+    );
+  }
 }

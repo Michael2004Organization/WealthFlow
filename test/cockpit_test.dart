@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wealthflow/app/app_theme.dart';
-import 'package:wealthflow/app/design.dart';
 import 'package:wealthflow/core/providers.dart';
 import 'package:wealthflow/features/dashboard/cockpit.dart';
 import 'package:wealthflow_core/database/app_database.dart';
@@ -96,9 +95,9 @@ final _data = CockpitData(
 
 Future<ProviderContainer> _pump(
   WidgetTester tester,
-  Size size,
-  AppDesign design,
-) async {
+  Size size, {
+  Brightness brightness = Brightness.dark,
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -117,7 +116,9 @@ Future<ProviderContainer> _pump(
     UncontrolledProviderScope(
       container: container,
       child: MaterialApp(
-        theme: AppTheme.dark(design),
+        theme: brightness == Brightness.light
+            ? AppTheme.light()
+            : AppTheme.dark(),
         home: Scaffold(
           body: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
@@ -132,16 +133,15 @@ Future<ProviderContainer> _pump(
 }
 
 void main() {
-  for (final design in AppDesign.values) {
+  for (final brightness in Brightness.values) {
     for (final size in const [Size(390, 844), Size(1440, 900)]) {
-      testWidgets('${design.name} cockpit at ${size.width.toInt()} px', (
+      testWidgets('${brightness.name} cockpit at ${size.width.toInt()} px', (
         tester,
       ) async {
-        await _pump(tester, size, design);
+        await _pump(tester, size, brightness: brightness);
         expect(tester.takeException(), isNull);
         // 2078,40 − 894 − (138 open food budget) = 1046,40.
         expect(find.textContaining('1.046,40'), findsOneWidget);
-        // Terminal writes labels in capitals.
         expect(
           find.textContaining(
             RegExp('frei bis 30\\. november', caseSensitive: false),
@@ -155,11 +155,7 @@ void main() {
   }
 
   testWidgets('privacy mode hides the amounts', (tester) async {
-    final container = await _pump(
-      tester,
-      const Size(1440, 900),
-      AppDesign.bento,
-    );
+    final container = await _pump(tester, const Size(1440, 900));
     expect(find.textContaining('1.046,40'), findsOneWidget);
     expect(find.text('Miete'), findsOneWidget);
 
@@ -173,7 +169,7 @@ void main() {
   });
 
   testWidgets('quick entry shows a preview while typing', (tester) async {
-    await _pump(tester, const Size(1440, 900), AppDesign.terminal);
+    await _pump(tester, const Size(1440, 900));
     await tester.enterText(find.byType(TextField), '12,50 Bäcker bar');
     await tester.pump();
     expect(find.textContaining('Ausgabe · Bäcker · Sonstiges · Bar'), findsOne);

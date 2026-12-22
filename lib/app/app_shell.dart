@@ -113,7 +113,6 @@ class _PhoneNavigation extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final colors = WealthColors.of(context);
     final style = DesignStyle.of(context);
-    final terminal = style.design == AppDesign.terminal;
     Widget item(int index) {
       final destination = AppShell._destinations[index];
       final active =
@@ -136,27 +135,12 @@ class _PhoneNavigation extends ConsumerWidget {
                   duration: const Duration(milliseconds: 180),
                   width: 56,
                   height: 30,
-                  // Terminal marks the active tab with a line, the others
-                  // with a soft pill in the design's own roundness.
-                  decoration: terminal
-                      ? BoxDecoration(
-                          border: Border(
-                            top: BorderSide(
-                              color: active
-                                  ? colors.income
-                                  : Colors.transparent,
-                              width: 2,
-                            ),
-                          ),
-                        )
-                      : BoxDecoration(
-                          color: active
-                              ? colors.incomeSoft
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(
-                            style.radiusControl.clamp(0, 15),
-                          ),
-                        ),
+                  decoration: BoxDecoration(
+                    color: active ? colors.incomeSoft : Colors.transparent,
+                    borderRadius: BorderRadius.circular(
+                      style.radiusControl.clamp(0, 15),
+                    ),
+                  ),
                   child: Icon(destination.icon, size: 21, color: foreground),
                 ),
                 const SizedBox(height: 4),
@@ -164,7 +148,6 @@ class _PhoneNavigation extends ConsumerWidget {
                   destination.label,
                   maxLines: 1,
                   style: TextStyle(
-                    fontFamily: terminal ? style.numberFont : null,
                     fontSize: 11,
                     fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                     color: foreground,
@@ -415,16 +398,13 @@ class _SidebarSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = DesignStyle.of(context);
-    final terminal = style.design == AppDesign.terminal;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 14, 12, 6),
       child: Text(
-        terminal ? '// ${label.toLowerCase()}' : label.toUpperCase(),
+        label.toUpperCase(),
         style: TextStyle(
-          fontFamily: terminal ? style.numberFont : null,
           fontSize: 11,
-          letterSpacing: terminal ? 0 : .8,
+          letterSpacing: .8,
           fontWeight: FontWeight.w700,
           color: WealthColors.of(context).muted,
         ),
@@ -433,8 +413,7 @@ class _SidebarSection extends StatelessWidget {
   }
 }
 
-/// One sidebar entry. Terminal marks the active page with a bar on the left,
-/// Bento and Hell & Dunkel with a filled pill in their own roundness.
+/// One sidebar entry; the active page gets a filled pill.
 class _SidebarItem extends StatelessWidget {
   const _SidebarItem({
     required this.destination,
@@ -450,10 +429,7 @@ class _SidebarItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = WealthColors.of(context);
     final style = DesignStyle.of(context);
-    final terminal = style.design == AppDesign.terminal;
-    final radius = BorderRadius.circular(
-      terminal ? 0 : style.radiusControl.clamp(0, 14),
-    );
+    final radius = BorderRadius.circular(style.radiusControl.clamp(0, 14));
     final foreground = active
         ? colors.income
         : Theme.of(context).colorScheme.onSurface;
@@ -462,23 +438,13 @@ class _SidebarItem extends StatelessWidget {
       child: Semantics(
         selected: active,
         child: Material(
-          color: active && !terminal ? colors.incomeSoft : Colors.transparent,
+          color: active ? colors.incomeSoft : Colors.transparent,
           borderRadius: radius,
           child: InkWell(
             borderRadius: radius,
             onTap: onTap,
-            child: Container(
+            child: SizedBox(
               height: 42,
-              decoration: terminal
-                  ? BoxDecoration(
-                      border: Border(
-                        left: BorderSide(
-                          color: active ? colors.income : Colors.transparent,
-                          width: 2,
-                        ),
-                      ),
-                    )
-                  : null,
               child: Row(
                 children: [
                   const SizedBox(width: 12),
@@ -490,7 +456,6 @@ class _SidebarItem extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontFamily: terminal ? style.numberFont : null,
                         fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                         color: foreground,
                       ),

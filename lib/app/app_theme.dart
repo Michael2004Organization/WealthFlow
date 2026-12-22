@@ -51,7 +51,7 @@ class WealthColors extends ThemeExtension<WealthColors> {
     warning: Color(0xffb7791f),
     muted: Color(0xff5b6670),
     border: Color(0xffe3e6e2),
-    ground: Color(0xfff4f5f2),
+    ground: Color(0xffeef0ed),
     hero: Color(0xff0e6e66),
     onHero: Color(0xffffffff),
     chart: [
@@ -64,31 +64,8 @@ class WealthColors extends ThemeExtension<WealthColors> {
     ],
   );
 
+  /// Dark: graphite tiles, petrol accent, warm orange for expenses.
   static const dark = WealthColors(
-    income: Color(0xff5cc8b8),
-    incomeSoft: Color(0xff1d3a36),
-    expense: Color(0xfff0a06a),
-    expenseSoft: Color(0xff3a2619),
-    neutral: Color(0xffb4bfbc),
-    neutralSoft: Color(0xff232c30),
-    warning: Color(0xffe8b85c),
-    muted: Color(0xff9aa6a3),
-    border: Color(0xff263034),
-    ground: Color(0xff0f1416),
-    hero: Color(0xff123b37),
-    onHero: Color(0xffffffff),
-    chart: [
-      Color(0xff5cc8b8),
-      Color(0xffe8a35c),
-      Color(0xff3f8f86),
-      Color(0xff8fa3d6),
-      Color(0xfff0a06a),
-      Color(0xff9aa6a3),
-    ],
-  );
-
-  /// B2 Bento: graphite tiles, petrol accent, warm orange for expenses.
-  static const bento = WealthColors(
     income: Color(0xff3cc4b2),
     incomeSoft: Color(0xff1f3b37),
     expense: Color(0xfff0a06a),
@@ -108,30 +85,6 @@ class WealthColors extends ThemeExtension<WealthColors> {
       Color(0xff8fa3d6),
       Color(0xffe8b85c),
       Color(0xffa3acb6),
-    ],
-  );
-
-  /// B3 Terminal: near-black, lime for income, amber for expenses.
-  static const terminal = WealthColors(
-    income: Color(0xffc8f169),
-    incomeSoft: Color(0xff26301a),
-    expense: Color(0xffffb454),
-    expenseSoft: Color(0xff33260f),
-    neutral: Color(0xffb9c0b2),
-    neutralSoft: Color(0xff1c1f1c),
-    warning: Color(0xffffb454),
-    muted: Color(0xff9ba395),
-    border: Color(0xff262a26),
-    ground: Color(0xff0b0c0b),
-    hero: Color(0xff161a12),
-    onHero: Color(0xffe8ebe4),
-    chart: [
-      Color(0xffc8f169),
-      Color(0xffffb454),
-      Color(0xff8fb5d9),
-      Color(0xff7fa04a),
-      Color(0xffd98c3a),
-      Color(0xff9ba395),
     ],
   );
 
@@ -176,21 +129,15 @@ abstract final class AppTheme {
   static const tabular = [FontFeature.tabularFigures()];
 
   /// Corner radii: cards, controls, small surfaces.
-  static const radiusCard = 20.0;
-  static const radiusControl = 12.0;
+  static const radiusCard = 22.0;
+  static const radiusControl = 14.0;
   static const radiusSmall = 8.0;
 
-  /// Light theme of [design]; Bento and Terminal are dark only, so they
-  /// return their dark theme here as well.
-  static ThemeData light([AppDesign design = AppDesign.classic]) => _build(
-    design == AppDesign.classic ? Brightness.light : Brightness.dark,
-    design,
-  );
-  static ThemeData dark([AppDesign design = AppDesign.classic]) =>
-      _build(Brightness.dark, design);
+  static ThemeData light() => _build(Brightness.light);
+  static ThemeData dark() => _build(Brightness.dark);
 
-  static ColorScheme _scheme(Brightness brightness, AppDesign design) {
-    if (design == AppDesign.bento) {
+  static ColorScheme _scheme(Brightness brightness) {
+    if (brightness == Brightness.dark) {
       return const ColorScheme(
         brightness: Brightness.dark,
         primary: Color(0xff3cc4b2),
@@ -226,125 +173,49 @@ abstract final class AppTheme {
         scrim: Color(0xff000000),
       );
     }
-    if (design == AppDesign.terminal) {
-      return const ColorScheme(
-        brightness: Brightness.dark,
-        primary: Color(0xffc8f169),
-        onPrimary: Color(0xff0b0c0b),
-        primaryContainer: Color(0xff26301a),
-        onPrimaryContainer: Color(0xffdff7a8),
-        secondary: Color(0xffb9c0b2),
-        onSecondary: Color(0xff0b0c0b),
-        secondaryContainer: Color(0xff1c1f1c),
-        onSecondaryContainer: Color(0xffe8ebe4),
-        tertiary: Color(0xffffb454),
-        onTertiary: Color(0xff1c1205),
-        tertiaryContainer: Color(0xff33260f),
-        onTertiaryContainer: Color(0xffffd59a),
-        error: Color(0xffff8a80),
-        onError: Color(0xff3b0905),
-        errorContainer: Color(0xff5c1a14),
-        onErrorContainer: Color(0xffffd7d2),
-        surface: Color(0xff101210),
-        onSurface: Color(0xffe8ebe4),
-        onSurfaceVariant: Color(0xff9ba395),
-        surfaceContainerLowest: Color(0xff0b0c0b),
-        surfaceContainerLow: Color(0xff101210),
-        surfaceContainer: Color(0xff141614),
-        surfaceContainerHigh: Color(0xff1a1d1a),
-        surfaceContainerHighest: Color(0xff222622),
-        outline: Color(0xff3a403a),
-        outlineVariant: Color(0xff262a26),
-        inverseSurface: Color(0xffe8ebe4),
-        onInverseSurface: Color(0xff101210),
-        inversePrimary: Color(0xff4b6b1c),
-        shadow: Color(0xff000000),
-        scrim: Color(0xff000000),
-      );
-    }
-    if (brightness == Brightness.light) {
-      return const ColorScheme(
-        brightness: Brightness.light,
-        primary: Color(0xff0e6e66),
-        onPrimary: Color(0xffffffff),
-        primaryContainer: Color(0xffe1f0ed),
-        onPrimaryContainer: Color(0xff0a524c),
-        secondary: Color(0xff3f4a52),
-        onSecondary: Color(0xffffffff),
-        secondaryContainer: Color(0xffeef0f3),
-        onSecondaryContainer: Color(0xff121a1f),
-        tertiary: Color(0xffa0440f),
-        onTertiary: Color(0xffffffff),
-        tertiaryContainer: Color(0xfffbe9dd),
-        onTertiaryContainer: Color(0xff6e2d08),
-        error: Color(0xffb3261e),
-        onError: Color(0xffffffff),
-        errorContainer: Color(0xfff9dedc),
-        onErrorContainer: Color(0xff410e0b),
-        surface: Color(0xffffffff),
-        onSurface: Color(0xff121a1f),
-        onSurfaceVariant: Color(0xff5b6670),
-        surfaceContainerLowest: Color(0xffffffff),
-        surfaceContainerLow: Color(0xffffffff),
-        surfaceContainer: Color(0xfff6f7f5),
-        surfaceContainerHigh: Color(0xfff0f2ef),
-        surfaceContainerHighest: Color(0xffe9ece8),
-        outline: Color(0xffcbd2ce),
-        outlineVariant: Color(0xffe3e6e2),
-        inverseSurface: Color(0xff1e272b),
-        onInverseSurface: Color(0xffeef1ef),
-        inversePrimary: Color(0xff5cc8b8),
-        shadow: Color(0xff000000),
-        scrim: Color(0xff000000),
-      );
-    }
     return const ColorScheme(
-      brightness: Brightness.dark,
-      primary: Color(0xff2fa595),
-      onPrimary: Color(0xff04201d),
-      primaryContainer: Color(0xff1d3a36),
-      onPrimaryContainer: Color(0xff8fdccf),
-      secondary: Color(0xffb4bfbc),
-      onSecondary: Color(0xff121a1f),
-      secondaryContainer: Color(0xff232c30),
-      onSecondaryContainer: Color(0xffe8ecea),
-      tertiary: Color(0xfff0a06a),
-      onTertiary: Color(0xff2b1407),
-      tertiaryContainer: Color(0xff3a2619),
-      onTertiaryContainer: Color(0xfff7c9a6),
-      error: Color(0xfff2b8b5),
-      onError: Color(0xff601410),
-      errorContainer: Color(0xff8c1d18),
-      onErrorContainer: Color(0xfff9dedc),
-      surface: Color(0xff182023),
-      onSurface: Color(0xffe8ecea),
-      onSurfaceVariant: Color(0xff9aa6a3),
-      surfaceContainerLowest: Color(0xff0f1416),
-      surfaceContainerLow: Color(0xff182023),
-      surfaceContainer: Color(0xff1c2528),
-      surfaceContainerHigh: Color(0xff232c30),
-      surfaceContainerHighest: Color(0xff2b3539),
-      outline: Color(0xff3c484c),
-      outlineVariant: Color(0xff263034),
-      inverseSurface: Color(0xffe8ecea),
-      onInverseSurface: Color(0xff1e272b),
-      inversePrimary: Color(0xff0e6e66),
+      brightness: Brightness.light,
+      primary: Color(0xff0e6e66),
+      onPrimary: Color(0xffffffff),
+      primaryContainer: Color(0xffe1f0ed),
+      onPrimaryContainer: Color(0xff0a524c),
+      secondary: Color(0xff3f4a52),
+      onSecondary: Color(0xffffffff),
+      secondaryContainer: Color(0xffeef0f3),
+      onSecondaryContainer: Color(0xff121a1f),
+      tertiary: Color(0xffa0440f),
+      onTertiary: Color(0xffffffff),
+      tertiaryContainer: Color(0xfffbe9dd),
+      onTertiaryContainer: Color(0xff6e2d08),
+      error: Color(0xffb3261e),
+      onError: Color(0xffffffff),
+      errorContainer: Color(0xfff9dedc),
+      onErrorContainer: Color(0xff410e0b),
+      surface: Color(0xffffffff),
+      onSurface: Color(0xff121a1f),
+      onSurfaceVariant: Color(0xff5b6670),
+      surfaceContainerLowest: Color(0xffffffff),
+      surfaceContainerLow: Color(0xffffffff),
+      surfaceContainer: Color(0xfff6f7f5),
+      surfaceContainerHigh: Color(0xfff0f2ef),
+      surfaceContainerHighest: Color(0xffe9ece8),
+      outline: Color(0xffcbd2ce),
+      outlineVariant: Color(0xffe3e6e2),
+      inverseSurface: Color(0xff1e272b),
+      onInverseSurface: Color(0xffeef1ef),
+      inversePrimary: Color(0xff5cc8b8),
       shadow: Color(0xff000000),
       scrim: Color(0xff000000),
     );
   }
 
   static TextTheme _text(ColorScheme scheme, DesignStyle style) {
-    // Monospace headings run wide; keep their weight and spacing calmer.
-    final mono = style.design == AppDesign.terminal;
     TextStyle display(double size, FontWeight weight, {double spacing = 0}) =>
         TextStyle(
           fontFamily: style.displayFont,
-          fontSize: mono ? size * .9 : size,
-          fontWeight: mono && weight == FontWeight.w800
-              ? FontWeight.w700
-              : weight,
-          letterSpacing: mono ? spacing / 2 : spacing,
+          fontSize: size,
+          fontWeight: weight,
+          letterSpacing: spacing,
           color: scheme.onSurface,
           fontFeatures: tabular,
         );
@@ -379,15 +250,12 @@ abstract final class AppTheme {
     );
   }
 
-  static ThemeData _build(Brightness brightness, AppDesign design) {
-    final style = DesignStyle.forDesign(design);
-    final scheme = _scheme(brightness, design);
-    final wealth = switch (design) {
-      AppDesign.bento => WealthColors.bento,
-      AppDesign.terminal => WealthColors.terminal,
-      AppDesign.classic =>
-        brightness == Brightness.light ? WealthColors.light : WealthColors.dark,
-    };
+  static ThemeData _build(Brightness brightness) {
+    const style = DesignStyle.standard;
+    final scheme = _scheme(brightness);
+    final wealth = brightness == Brightness.light
+        ? WealthColors.light
+        : WealthColors.dark;
     final text = _text(scheme, style);
     final radiusControl = style.radiusControl;
     final controlShape = RoundedRectangleBorder(
@@ -399,8 +267,8 @@ abstract final class AppTheme {
           ? BorderSide(color: wealth.border)
           : BorderSide.none,
     );
-    final dialogRadius = design == AppDesign.terminal ? 6.0 : 24.0;
-    final sheetRadius = design == AppDesign.terminal ? 6.0 : 28.0;
+    const dialogRadius = 24.0;
+    const sheetRadius = 28.0;
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
@@ -477,9 +345,7 @@ abstract final class AppTheme {
         backgroundColor: scheme.surface,
         surfaceTintColor: Colors.transparent,
         indicatorColor: scheme.primaryContainer,
-        indicatorShape: design == AppDesign.terminal
-            ? controlShape
-            : const StadiumBorder(),
+        indicatorShape: const StadiumBorder(),
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => text.labelSmall?.copyWith(
             letterSpacing: 0,
@@ -541,11 +407,7 @@ abstract final class AppTheme {
         backgroundColor: scheme.primary,
         foregroundColor: scheme.onPrimary,
         elevation: 2,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(
-            design == AppDesign.terminal ? 4 : 18,
-          ),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       ),
       chipTheme: ChipThemeData(
         shape: StadiumBorder(side: BorderSide(color: scheme.outline)),
