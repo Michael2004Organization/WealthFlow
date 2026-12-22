@@ -432,4 +432,45 @@ void main() {
       expect(await _balance(database, 'depot'), 1000);
     });
   });
+
+  group('Serie ab einer Buchung', () {
+    LedgerEntriesCompanion part(int daysAgo) => _entry(
+      'm$daysAgo',
+      'giro',
+      100,
+      series: 's',
+    ).copyWith(bookingDate: Value(_daysAgo(daysAgo)));
+    setUp(() async {
+      await _account(database, 'giro', 'household');
+      await database.saveLedgerEntries([part(60), part(30), part(1)]);
+    });
+
+    test('ändern lässt frühere stehen', () async {
+      final edited = await (database.select(
+        database.ledgerEntries,
+      )..where((row) => row.id.equals('m30'))).getSingle();
+      await database.updateLedgerSeries(
+        's',
+        'u',
+        part(30).copyWith(amount: const Value(150)),
+        edited: edited,
+        from: edited.bookingDate,
+      );
+      final rows = await database.select(database.ledgerEntries).get();
+      expect(
+        {for (final row in rows) row.id: row.amount},
+        {'m60': 100, 'm30': 150, 'm1': 150},
+      );
+      expect(await _balance(database, 'giro'), 600);
+    });
+
+    test('löschen lässt frühere stehen', () async {
+      await database.deleteLedgerSeries('s', 'u', from: _daysAgo(30));
+      final rows = await (database.select(
+        database.ledgerEntries,
+      )..where((row) => row.deletedAt.isNull())).get();
+      expect(rows.map((row) => row.id), ['m60']);
+      expect(await _balance(database, 'giro'), 900);
+    });
+  });
 }

@@ -204,21 +204,19 @@ extension HouseholdQueries on AppDatabase {
   /// [edited] (the incoming or outgoing counterpart) only take over amount
   /// and texts and keep their own account, direction and category. Every
   /// entry keeps its own link to its counterpart.
+  ///
+  /// With [from], entries before that day stay as they are.
   Future<void> updateLedgerSeries(
     String recurrenceId,
     String userId,
     LedgerEntriesCompanion template, {
     LedgerEntry? edited,
+    DateTime? from,
   }) async {
     if (recurrenceId.isEmpty) return;
-    final existing =
-        await (select(ledgerEntries)..where(
-              (row) =>
-                  row.recurrenceId.equals(recurrenceId) &
-                  row.userId.equals(userId) &
-                  row.deletedAt.isNull(),
-            ))
-            .get();
+    final existing = await (select(
+      ledgerEntries,
+    )..where((row) => _inSeries(row, recurrenceId, userId, from))).get();
     final now = DateTime.now().toUtc();
     final editedIsIncome =
         edited?.isIncome ??
@@ -397,30 +395,42 @@ extension HouseholdQueries on AppDatabase {
     );
   }
 
-  Future<void> deleteLedgerSeries(String recurrenceId, String userId) async {
+  Expression<bool> _inSeries(
+    $LedgerEntriesTable row,
+    String recurrenceId,
+    String userId,
+    DateTime? from,
+  ) =>
+      row.recurrenceId.equals(recurrenceId) &
+      row.userId.equals(userId) &
+      row.deletedAt.isNull() &
+      (from == null
+          ? const Constant(true)
+          : row.bookingDate.isBiggerOrEqualValue(
+              DateTime(from.year, from.month, from.day),
+            ));
+
+  /// Deletes a monthly series; with [from] only its entries from that day on.
+  Future<void> deleteLedgerSeries(
+    String recurrenceId,
+    String userId, {
+    DateTime? from,
+  }) async {
     await transaction(() async {
-      final entries =
-          await (select(ledgerEntries)..where(
-                (row) =>
-                    row.recurrenceId.equals(recurrenceId) &
-                    row.userId.equals(userId) &
-                    row.deletedAt.isNull(),
-              ))
-              .get();
+      final entries = await (select(
+        ledgerEntries,
+      )..where((row) => _inSeries(row, recurrenceId, userId, from))).get();
       for (final entry in entries) {
         await _applyLedgerToAccount(entry, reverse: true);
       }
-      await (update(ledgerEntries)..where(
-            (row) =>
-                row.recurrenceId.equals(recurrenceId) &
-                row.userId.equals(userId),
-          ))
-          .write(
-            LedgerEntriesCompanion(
-              deletedAt: Value(DateTime.now().toUtc()),
-              updatedAt: Value(DateTime.now().toUtc()),
-            ),
-          );
+      await (update(
+        ledgerEntries,
+      )..where((row) => _inSeries(row, recurrenceId, userId, from))).write(
+        LedgerEntriesCompanion(
+          deletedAt: Value(DateTime.now().toUtc()),
+          updatedAt: Value(DateTime.now().toUtc()),
+        ),
+      );
       await _deleteLinkedCosts(entries, userId);
     });
     await captureNetWorth(userId);
