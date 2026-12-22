@@ -333,4 +333,15 @@ void main() {
       expect(await _balance(device, 'depot'), closeTo(400, 1e-6));
     }
   });
+
+  test('Abgleich lässt von Hand geänderte Stückzahl stehen', () async {
+    await _depot(database);
+    await (database.update(
+      database.investments,
+    )).write(const InvestmentsCompanion(quantity: Value(99)));
+    final other = await _open();
+    addTearDown(other.close);
+    await other.mergeUserData('u', await database.exportUserData('u'));
+    expect((await _position(other)).quantity, 99);
+  });
 }

@@ -138,6 +138,12 @@ extension DataTransferQueries on AppDatabase {
       )..where((r) => r.userId.equals(userId))).get())
         row.id: row,
     };
+    final localPositions = {
+      for (final row in await (select(
+        investments,
+      )..where((r) => r.userId.equals(userId))).get())
+        row.id: row,
+    };
     final localEntries = {
       for (final row in await (select(
         ledgerEntries,
@@ -170,6 +176,7 @@ extension DataTransferQueries on AppDatabase {
       for (final json in rows('ledgerEntries'))
         json['id'] as String: LedgerEntry.fromJson(json),
     };
+    final remotePositions = <String, Investment>{};
     final remoteSales = <String, PortfolioSale>{};
     final remotePurchases = <String, InvestmentPurchase>{};
     final balanceFromFile = <String>{};
@@ -208,6 +215,7 @@ extension DataTransferQueries on AppDatabase {
           'stockId': stockIdReplacements[stockId] ?? stockId,
         });
         if (remote.userId != userId) continue;
+        remotePositions[remote.id] = remote;
         final local = await (select(
           investments,
         )..where((row) => row.id.equals(remote.id))).getSingleOrNull();
@@ -442,8 +450,8 @@ extension DataTransferQueries on AppDatabase {
       );
       await _recountHoldingsAfterMerge(
         userId,
-        {...localPurchases.keys, ...localSales.keys},
-        {...remotePurchases.keys, ...remoteSales.keys},
+        (localPositions, localPurchases.values, localSales.values),
+        (remotePositions, remotePurchases.values, remoteSales.values),
       );
       await _refreshBalances(userId);
     });
@@ -582,49 +590,62 @@ extension DataTransferQueries on AppDatabase {
   /// Bought or sold on two devices at once, a position keeps the quantity of
   /// one of them. Where the merge brought both together, the quantity is
   /// counted again from the purchases and sales.
+  ///
+  /// Only positions whose quantity matched their purchases and sales on both
+  /// sides are touched; one corrected by hand stays as it is.
   Future<void> _recountHoldingsAfterMerge(
     String userId,
-    Set<String> localIds,
-    Set<String> remoteIds,
+    _Holdings local,
+    _Holdings remote,
   ) async {
-    // Purchases and sales only one side knew.
-    final news = {
-      ...localIds.difference(remoteIds),
-      ...remoteIds.difference(localIds),
-    };
-    if (news.isEmpty) return;
-    final purchases =
-        await (select(investmentPurchases)..where(
-              (row) => row.userId.equals(userId) & row.deletedAt.isNull(),
-            ))
-            .get();
-    final sales = await (select(
-      portfolioSales,
-    )..where((row) => row.userId.equals(userId))).get();
-    final affected = {
-      for (final row in purchases)
-        if (news.contains(row.id)) row.investmentId,
-      for (final row in sales)
-        if (news.contains(row.id)) ?row.investmentId,
-    };
-    final positions = await (select(
-      investments,
-    )..where((row) => row.id.isIn(affected))).get();
-    for (final position in positions) {
+    final merged = (
+      {
+        for (final row in await (select(
+          investments,
+        )..where((row) => row.userId.equals(userId))).get())
+          row.id: row,
+      },
+      await (select(
+        investmentPurchases,
+      )..where((row) => row.userId.equals(userId))).get(),
+      await (select(
+        portfolioSales,
+      )..where((row) => row.userId.equals(userId))).get(),
+    );
+    for (final position in merged.$1.values) {
       if (isDeletedHolding(position)) continue;
-      final bought = purchases
-          .where((row) => row.investmentId == position.id)
-          .toList();
-      if (bought.isEmpty) continue;
-      final held =
-          bought.fold<double>(0, (sum, row) => sum + row.quantity) -
-          sales
-              .where((row) => row.investmentId == position.id)
-              .fold<double>(0, (sum, row) => sum + row.quantity);
+      if ([local, remote].any(
+        (side) =>
+            side.$1.containsKey(position.id) && !_isCounted(side, position.id),
+      )) {
+        continue;
+      }
+      final held = _countHolding(merged, position.id);
       // Nothing to correct, or both devices sold more than there was.
-      if (held < -1e-9 || (held - position.quantity).abs() < 1e-6) continue;
+      if (held == null ||
+          held < -1e-9 ||
+          (held - position.quantity).abs() < 1e-6) {
+        continue;
+      }
       await _recalculateInvestmentFromPurchases(position.id, userId);
     }
+  }
+
+  bool _isCounted(_Holdings side, String id) {
+    final held = _countHolding(side, id);
+    return held != null && (held - side.$1[id]!.quantity).abs() < 1e-6;
+  }
+
+  /// Purchased minus sold pieces, or null without a recorded purchase.
+  double? _countHolding(_Holdings side, String id) {
+    final bought = side.$2.where(
+      (row) => row.investmentId == id && row.deletedAt == null,
+    );
+    if (bought.isEmpty) return null;
+    return bought.fold<double>(0, (sum, row) => sum + row.quantity) -
+        side.$3
+            .where((row) => row.investmentId == id)
+            .fold<double>(0, (sum, row) => sum + row.quantity);
   }
 
   Future<bool> persistUserFile(String userId) async {
@@ -782,3 +803,10 @@ extension DataTransferQueries on AppDatabase {
   bool _laterDate(DateTime? value, DateTime? than) =>
       value != null && (than == null || value.isAfter(than));
 }
+
+/// Positions by id with the purchases and sales of one device.
+typedef _Holdings = (
+  Map<String, Investment>,
+  Iterable<InvestmentPurchase>,
+  Iterable<PortfolioSale>,
+);
