@@ -31,7 +31,7 @@ extension PortfolioQueries on AppDatabase {
 
   Stream<List<PortfolioSale>> watchPortfolioSales(String userId) =>
       (select(portfolioSales)
-            ..where((row) => row.userId.equals(userId))
+            ..where((row) => row.userId.equals(userId) & row.deletedAt.isNull())
             ..orderBy([(row) => OrderingTerm.desc(row.soldAt)]))
           .watch();
 
@@ -278,7 +278,8 @@ extension PortfolioQueries on AppDatabase {
         await (select(portfolioSales)..where(
               (row) =>
                   row.investmentId.equals(investmentId) &
-                  row.userId.equals(userId),
+                  row.userId.equals(userId) &
+                  row.deletedAt.isNull(),
             ))
             .get();
     final soldQuantity = soldRows.fold<double>(
@@ -355,6 +356,7 @@ extension PortfolioQueries on AppDatabase {
         await (select(portfolioSales)..where(
               (row) =>
                   row.userId.equals(userId) &
+                  row.deletedAt.isNull() &
                   row.soldAt.isSmallerOrEqualValue(through),
             ))
             .get();
@@ -468,6 +470,7 @@ extension PortfolioQueries on AppDatabase {
         await (select(portfolioSales)..where(
               (row) =>
                   row.userId.equals(userId) &
+                  row.deletedAt.isNull() &
                   row.soldAt.isBiggerOrEqualValue(yearStart) &
                   row.soldAt.isSmallerThanValue(yearEnd),
             ))
@@ -610,7 +613,8 @@ extension PortfolioQueries on AppDatabase {
         await (select(portfolioSales)..where(
               (row) =>
                   row.investmentId.equals(investment.id) &
-                  row.userId.equals(userId),
+                  row.userId.equals(userId) &
+                  row.deletedAt.isNull(),
             ))
             .get();
     final held =
@@ -647,7 +651,8 @@ extension PortfolioQueries on AppDatabase {
         (await (select(portfolioSales)..where(
                   (row) =>
                       row.investmentId.equals(investment.id) &
-                      row.userId.equals(userId),
+                      row.userId.equals(userId) &
+                      row.deletedAt.isNull(),
                 ))
                 .get())
             .fold<double>(0, (sum, row) => sum + row.quantity);
@@ -710,6 +715,7 @@ extension PortfolioQueries on AppDatabase {
           await (select(portfolioSales)..where(
                 (row) =>
                     row.userId.equals(userId) &
+                    row.deletedAt.isNull() &
                     row.soldAt.isBiggerOrEqualValue(yearStart) &
                     row.soldAt.isSmallerThanValue(yearEnd),
               ))
@@ -800,6 +806,101 @@ extension PortfolioQueries on AppDatabase {
     });
     await captureNetWorth(userId);
   }
+
+  /// Takes a sale back: the pieces return to the position and the proceeds
+  /// leave the account they were credited to. Taxes of later sales in the
+  /// same year stay as they were booked.
+  Future<void> cancelSale(String id, String userId) async {
+    final sale =
+        await (select(portfolioSales)..where(
+              (row) =>
+                  row.id.equals(id) &
+                  row.userId.equals(userId) &
+                  row.deletedAt.isNull(),
+            ))
+            .getSingleOrNull();
+    if (sale == null) return;
+    final now = DateTime.now().toUtc();
+    await transaction(() async {
+      final markCancelled = (update(
+        portfolioSales,
+      )..where((row) => row.id.equals(id))).write;
+      final cancelled = PortfolioSalesCompanion(deletedAt: Value(now));
+      if (sale.investmentId case final investmentId?) {
+        final investment =
+            await (select(investments)..where(
+                  (row) =>
+                      row.id.equals(investmentId) & row.userId.equals(userId),
+                ))
+                .getSingleOrNull();
+        if (investment == null) throw StateError('Die Position fehlt.');
+        if (isDeletedHolding(investment)) throw StateError(_inTrash);
+        final consistent = await _purchasesMatchHolding(investment, userId);
+        await markCancelled(cancelled);
+        if (consistent) {
+          await _recalculateInvestmentFromPurchases(investmentId, userId);
+        } else {
+          await (update(
+            investments,
+          )..where((row) => row.id.equals(investmentId))).write(
+            InvestmentsCompanion(
+              quantity: Value(
+                AppDatabase._roundQuantity(investment.quantity + sale.quantity),
+              ),
+              deletedAt: const Value(null),
+              updatedAt: Value(now),
+            ),
+          );
+        }
+      } else if (sale.physicalAssetId case final assetId?) {
+        final asset =
+            await (select(physicalAssets)..where(
+                  (row) => row.id.equals(assetId) & row.userId.equals(userId),
+                ))
+                .getSingleOrNull();
+        if (asset == null) throw StateError('Der Sachwert fehlt.');
+        if (asset.deletedAt != null && asset.weightGrams > 0) {
+          throw StateError(_inTrash);
+        }
+        await markCancelled(cancelled);
+        final grams = asset.weightGrams + sale.quantity;
+        await (update(
+          physicalAssets,
+        )..where((row) => row.id.equals(assetId))).write(
+          PhysicalAssetsCompanion(
+            weightGrams: Value((grams * 1000000).round() / 1000000),
+            purchasePrice: Value(asset.purchasePrice + sale.costBasis),
+            currentValue: Value(grams * asset.currentPricePerGram),
+            deletedAt: const Value(null),
+            updatedAt: Value(now),
+          ),
+        );
+      } else {
+        await markCancelled(cancelled);
+      }
+      if (sale.accountCredited) {
+        await _changePortfolioCash(
+          userId: userId,
+          accountId: sale.destinationAccountId ?? sale.accountId,
+          delta: -sale.proceeds,
+        );
+      }
+      await _writePortfolioAudit(
+        userId: userId,
+        action: 'deleted',
+        entityType: 'sale',
+        entityId: id,
+        entityName: sale.assetName,
+        details:
+            'Verkauf storniert · ${sale.quantity} ${sale.unit} · '
+            '${sale.accountCredited ? '${sale.proceeds.toStringAsFixed(2)} zurückgebucht' : 'kein Konto betroffen'}',
+      );
+    });
+    await captureNetWorth(userId);
+  }
+
+  static const _inTrash =
+      'Die Position liegt im Papierkorb. Stelle sie zuerst wieder her.';
 
   Future<void> _writePortfolioAudit({
     required String userId,
@@ -930,7 +1031,8 @@ extension PortfolioQueries on AppDatabase {
         (await (select(portfolioSales)..where(
                   (row) =>
                       row.investmentId.equals(investment.id) &
-                      row.userId.equals(investment.userId),
+                      row.userId.equals(investment.userId) &
+                      row.deletedAt.isNull(),
                 ))
                 .get())
             .fold<double>(0, (sum, row) => sum + row.quantity);

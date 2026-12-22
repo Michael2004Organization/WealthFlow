@@ -132,7 +132,7 @@ Future<double> _balance(AppDatabase database, String id) async {
     purchases: await (database.select(
       database.investmentPurchases,
     )..where((row) => row.deletedAt.isNull())).get(),
-    sales: await database.select(database.portfolioSales).get(),
+    sales: await database.watchPortfolioSales('u').first,
     receipts: await database.select(database.dividendReceipts).get(),
   );
   expect(shown, closeTo(account.balance, 1e-6), reason: 'angezeigter Stand');
@@ -343,5 +343,93 @@ void main() {
     addTearDown(other.close);
     await other.mergeUserData('u', await database.exportUserData('u'));
     expect((await _position(other)).quantity, 99);
+  });
+
+  group('Verkauf stornieren', () {
+    Future<void> sell(double quantity) => database.sellInvestment(
+      userId: 'u',
+      investmentId: 'aktie',
+      quantity: quantity,
+      pricePerUnit: 60,
+      fees: 0,
+      soldAt: _daysAgo(20),
+    );
+    Future<String> saleId() async =>
+        (await database.select(database.portfolioSales).getSingle()).id;
+
+    for (final quantity in [4.0, 10.0]) {
+      test('$quantity von 10 Stück', () async {
+        await _depot(database);
+        await sell(quantity);
+        await database.cancelSale(await saleId(), 'u');
+        final position = await _position(database);
+        expect(position.quantity, 10);
+        expect(position.deletedAt, isNull);
+        expect(await _balance(database, 'depot'), closeTo(500, 1e-6));
+        expect(await database.watchPortfolioSales('u').first, isEmpty);
+      });
+    }
+
+    test('einer Position im Papierkorb wird abgelehnt', () async {
+      await _depot(database);
+      await sell(4);
+      await database.deleteInvestment('aktie', 'u');
+      await expectLater(
+        database.cancelSale(await saleId(), 'u'),
+        throwsStateError,
+      );
+    });
+
+    test('kommt beim Abgleich auf dem anderen Gerät an', () async {
+      await _depot(database);
+      await sell(4);
+      final other = await _open();
+      addTearDown(other.close);
+      await other.mergeUserData('u', await database.exportUserData('u'));
+      await database.cancelSale(await saleId(), 'u');
+      await _buy(other, 'neu', 1, _daysAgo(3));
+      await other.mergeUserData('u', await database.exportUserData('u'));
+      await database.mergeUserData('u', await other.exportUserData('u'));
+      for (final device in [database, other]) {
+        expect((await _position(device)).quantity, 11);
+        expect(await _balance(device, 'depot'), closeTo(450, 1e-6));
+      }
+    });
+
+    test('eines Sachwerts gibt Gramm und Einkaufswert zurück', () async {
+      await _account(database, 'depot', 'portfolio');
+      await database.savePhysicalAsset(
+        PhysicalAssetsCompanion.insert(
+          id: 'gold',
+          userId: 'u',
+          accountId: const Value('depot'),
+          name: 'Gold',
+          weightGrams: const Value(10),
+          purchasePrice: const Value(500),
+          purchaseDate: Value(_daysAgo(50)),
+          currentPricePerGram: const Value(60),
+          createdAt: _now,
+          updatedAt: _now,
+        ),
+      );
+      await database.sellPhysicalAsset(
+        userId: 'u',
+        assetId: 'gold',
+        grams: 10,
+        pricePerGram: 60,
+        fees: 0,
+        soldAt: _daysAgo(2),
+        destinationAccountId: 'depot',
+      );
+      expect(await _balance(database, 'depot'), 1600);
+      await database.cancelSale(await saleId(), 'u');
+      final gold = await database.select(database.physicalAssets).getSingle();
+      expect(
+        (gold.weightGrams, gold.purchasePrice, gold.currentValue),
+        (10, 500, 600),
+      );
+      expect(gold.deletedAt, isNull);
+      expect(await _balance(database, 'depot'), 1000);
+    });
   });
 }

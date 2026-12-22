@@ -14671,6 +14671,17 @@ class $PortfolioSalesTable extends PortfolioSales
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -14695,6 +14706,7 @@ class $PortfolioSalesTable extends PortfolioSales
     taxPaid,
     soldAt,
     createdAt,
+    deletedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -14886,6 +14898,12 @@ class $PortfolioSalesTable extends PortfolioSales
     } else if (isInserting) {
       context.missing(_createdAtMeta);
     }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
     return context;
   }
 
@@ -14983,6 +15001,10 @@ class $PortfolioSalesTable extends PortfolioSales
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
       )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
     );
   }
 
@@ -15015,6 +15037,9 @@ class PortfolioSale extends DataClass implements Insertable<PortfolioSale> {
   final double taxPaid;
   final DateTime soldAt;
   final DateTime createdAt;
+
+  /// Set when the sale was cancelled; it then counts nowhere.
+  final DateTime? deletedAt;
   const PortfolioSale({
     required this.id,
     required this.userId,
@@ -15038,6 +15063,7 @@ class PortfolioSale extends DataClass implements Insertable<PortfolioSale> {
     required this.taxPaid,
     required this.soldAt,
     required this.createdAt,
+    this.deletedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -15070,6 +15096,9 @@ class PortfolioSale extends DataClass implements Insertable<PortfolioSale> {
     map['tax_paid'] = Variable<double>(taxPaid);
     map['sold_at'] = Variable<DateTime>(soldAt);
     map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
     return map;
   }
 
@@ -15103,6 +15132,9 @@ class PortfolioSale extends DataClass implements Insertable<PortfolioSale> {
       taxPaid: Value(taxPaid),
       soldAt: Value(soldAt),
       createdAt: Value(createdAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
     );
   }
 
@@ -15136,6 +15168,7 @@ class PortfolioSale extends DataClass implements Insertable<PortfolioSale> {
       taxPaid: serializer.fromJson<double>(json['taxPaid']),
       soldAt: serializer.fromJson<DateTime>(json['soldAt']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
     );
   }
   @override
@@ -15164,6 +15197,7 @@ class PortfolioSale extends DataClass implements Insertable<PortfolioSale> {
       'taxPaid': serializer.toJson<double>(taxPaid),
       'soldAt': serializer.toJson<DateTime>(soldAt),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
     };
   }
 
@@ -15190,6 +15224,7 @@ class PortfolioSale extends DataClass implements Insertable<PortfolioSale> {
     double? taxPaid,
     DateTime? soldAt,
     DateTime? createdAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
   }) => PortfolioSale(
     id: id ?? this.id,
     userId: userId ?? this.userId,
@@ -15217,6 +15252,7 @@ class PortfolioSale extends DataClass implements Insertable<PortfolioSale> {
     taxPaid: taxPaid ?? this.taxPaid,
     soldAt: soldAt ?? this.soldAt,
     createdAt: createdAt ?? this.createdAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
   );
   PortfolioSale copyWithCompanion(PortfolioSalesCompanion data) {
     return PortfolioSale(
@@ -15260,6 +15296,7 @@ class PortfolioSale extends DataClass implements Insertable<PortfolioSale> {
       taxPaid: data.taxPaid.present ? data.taxPaid.value : this.taxPaid,
       soldAt: data.soldAt.present ? data.soldAt.value : this.soldAt,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
     );
   }
 
@@ -15287,7 +15324,8 @@ class PortfolioSale extends DataClass implements Insertable<PortfolioSale> {
           ..write('allowanceUsed: $allowanceUsed, ')
           ..write('taxPaid: $taxPaid, ')
           ..write('soldAt: $soldAt, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
   }
@@ -15316,6 +15354,7 @@ class PortfolioSale extends DataClass implements Insertable<PortfolioSale> {
     taxPaid,
     soldAt,
     createdAt,
+    deletedAt,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -15342,7 +15381,8 @@ class PortfolioSale extends DataClass implements Insertable<PortfolioSale> {
           other.allowanceUsed == this.allowanceUsed &&
           other.taxPaid == this.taxPaid &&
           other.soldAt == this.soldAt &&
-          other.createdAt == this.createdAt);
+          other.createdAt == this.createdAt &&
+          other.deletedAt == this.deletedAt);
 }
 
 class PortfolioSalesCompanion extends UpdateCompanion<PortfolioSale> {
@@ -15368,6 +15408,7 @@ class PortfolioSalesCompanion extends UpdateCompanion<PortfolioSale> {
   final Value<double> taxPaid;
   final Value<DateTime> soldAt;
   final Value<DateTime> createdAt;
+  final Value<DateTime?> deletedAt;
   final Value<int> rowid;
   const PortfolioSalesCompanion({
     this.id = const Value.absent(),
@@ -15392,6 +15433,7 @@ class PortfolioSalesCompanion extends UpdateCompanion<PortfolioSale> {
     this.taxPaid = const Value.absent(),
     this.soldAt = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   PortfolioSalesCompanion.insert({
@@ -15417,6 +15459,7 @@ class PortfolioSalesCompanion extends UpdateCompanion<PortfolioSale> {
     this.taxPaid = const Value.absent(),
     required DateTime soldAt,
     required DateTime createdAt,
+    this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        userId = Value(userId),
@@ -15452,6 +15495,7 @@ class PortfolioSalesCompanion extends UpdateCompanion<PortfolioSale> {
     Expression<double>? taxPaid,
     Expression<DateTime>? soldAt,
     Expression<DateTime>? createdAt,
+    Expression<DateTime>? deletedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -15478,6 +15522,7 @@ class PortfolioSalesCompanion extends UpdateCompanion<PortfolioSale> {
       if (taxPaid != null) 'tax_paid': taxPaid,
       if (soldAt != null) 'sold_at': soldAt,
       if (createdAt != null) 'created_at': createdAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -15505,6 +15550,7 @@ class PortfolioSalesCompanion extends UpdateCompanion<PortfolioSale> {
     Value<double>? taxPaid,
     Value<DateTime>? soldAt,
     Value<DateTime>? createdAt,
+    Value<DateTime?>? deletedAt,
     Value<int>? rowid,
   }) {
     return PortfolioSalesCompanion(
@@ -15530,6 +15576,7 @@ class PortfolioSalesCompanion extends UpdateCompanion<PortfolioSale> {
       taxPaid: taxPaid ?? this.taxPaid,
       soldAt: soldAt ?? this.soldAt,
       createdAt: createdAt ?? this.createdAt,
+      deletedAt: deletedAt ?? this.deletedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -15605,6 +15652,9 @@ class PortfolioSalesCompanion extends UpdateCompanion<PortfolioSale> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -15636,6 +15686,7 @@ class PortfolioSalesCompanion extends UpdateCompanion<PortfolioSale> {
           ..write('taxPaid: $taxPaid, ')
           ..write('soldAt: $soldAt, ')
           ..write('createdAt: $createdAt, ')
+          ..write('deletedAt: $deletedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -29918,6 +29969,7 @@ typedef $$PortfolioSalesTableCreateCompanionBuilder =
       Value<double> taxPaid,
       required DateTime soldAt,
       required DateTime createdAt,
+      Value<DateTime?> deletedAt,
       Value<int> rowid,
     });
 typedef $$PortfolioSalesTableUpdateCompanionBuilder =
@@ -29944,6 +29996,7 @@ typedef $$PortfolioSalesTableUpdateCompanionBuilder =
       Value<double> taxPaid,
       Value<DateTime> soldAt,
       Value<DateTime> createdAt,
+      Value<DateTime?> deletedAt,
       Value<int> rowid,
     });
 
@@ -30096,6 +30149,11 @@ class $$PortfolioSalesTableFilterComposer
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -30255,6 +30313,11 @@ class $$PortfolioSalesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$UsersTableOrderingComposer get userId {
     final $$UsersTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -30389,6 +30452,9 @@ class $$PortfolioSalesTableAnnotationComposer
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
   $$UsersTableAnnotationComposer get userId {
     final $$UsersTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -30488,6 +30554,7 @@ class $$PortfolioSalesTableTableManager
                 Value<double> taxPaid = const Value.absent(),
                 Value<DateTime> soldAt = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PortfolioSalesCompanion(
                 id: id,
@@ -30512,6 +30579,7 @@ class $$PortfolioSalesTableTableManager
                 taxPaid: taxPaid,
                 soldAt: soldAt,
                 createdAt: createdAt,
+                deletedAt: deletedAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -30538,6 +30606,7 @@ class $$PortfolioSalesTableTableManager
                 Value<double> taxPaid = const Value.absent(),
                 required DateTime soldAt,
                 required DateTime createdAt,
+                Value<DateTime?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PortfolioSalesCompanion.insert(
                 id: id,
@@ -30562,6 +30631,7 @@ class $$PortfolioSalesTableTableManager
                 taxPaid: taxPaid,
                 soldAt: soldAt,
                 createdAt: createdAt,
+                deletedAt: deletedAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

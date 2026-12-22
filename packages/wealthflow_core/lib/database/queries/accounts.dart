@@ -212,9 +212,11 @@ extension AccountQueries on AppDatabase {
               (row) => row.userId.equals(userId) & row.deletedAt.isNull(),
             ))
             .get();
-    final sales = await (select(
-      portfolioSales,
-    )..where((row) => row.userId.equals(userId))).get();
+    final sales =
+        await (select(portfolioSales)..where(
+              (row) => row.userId.equals(userId) & row.deletedAt.isNull(),
+            ))
+            .get();
     final receipts =
         await (select(dividendReceipts)..where(
               (row) => row.userId.equals(userId) & row.deletedAt.isNull(),

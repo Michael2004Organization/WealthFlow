@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wealthflow_core/database/app_database.dart';
@@ -148,5 +150,21 @@ void main() {
       snapshotColumns.map((row) => row.data['name']),
       contains('vehicle_value'),
     );
+  });
+
+  test('schema 24 gets the cancel mark for sales', () async {
+    final folder = await Directory.systemTemp.createTemp('wealthflow-v24');
+    addTearDown(() => folder.delete(recursive: true));
+    final file = File('${folder.path}/db.sqlite');
+    final old = AppDatabase.forTesting(NativeDatabase(file));
+    await old.customStatement(
+      'ALTER TABLE portfolio_sales DROP COLUMN deleted_at',
+    );
+    await old.customStatement('PRAGMA user_version = 24');
+    await old.close();
+
+    final database = AppDatabase.forTesting(NativeDatabase(file));
+    addTearDown(database.close);
+    expect(await database.watchPortfolioSales('u').first, isEmpty);
   });
 }

@@ -169,6 +169,7 @@ extension BrokerImportQueries on AppDatabase {
         final known = sales
             .where(
               (sale) =>
+                  sale.deletedAt == null &&
                   !sale.id.startsWith('broker-') &&
                   !claimed.contains(sale.id) &&
                   _sameDay(sale.soldAt, row.date) &&

@@ -355,6 +355,8 @@ Future<void> _showPortfolioActivity(
                                 onTap: () => _showSaleDetail(
                                   context,
                                   sale: sale,
+                                  onCancel: () =>
+                                      _cancelSale(dialogContext, ref, sale),
                                   baseCurrency:
                                       ref
                                           .read(preferencesProvider)
@@ -443,9 +445,48 @@ Future<void> _showPortfolioActivity(
   );
 }
 
+/// Asks and takes [sale] back; closes the list, which shows a snapshot.
+Future<void> _cancelSale(
+  BuildContext context,
+  WidgetRef ref,
+  PortfolioSale sale,
+) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Verkauf stornieren?'),
+      content: Text(
+        '${quantityText(sale.quantity)} ${sale.unit} ${sale.assetName} kommen '
+        'zurück in den Bestand.'
+        '${sale.accountCredited ? ' Der Erlös wird wieder vom Konto abgezogen.' : ''}'
+        ' Die Steuer späterer Verkäufe im selben Jahr wird nicht neu '
+        'berechnet.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Abbrechen'),
+        ),
+        FilledButton.tonal(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Stornieren'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) return;
+  final done = await saveWithFeedback(
+    context,
+    () => ref.read(databaseProvider).cancelSale(sale.id, sale.userId),
+    source: 'Verkauf stornieren',
+  );
+  if (done && context.mounted) Navigator.pop(context);
+}
+
 Future<void> _showSaleDetail(
   BuildContext context, {
   required PortfolioSale sale,
+  required VoidCallback onCancel,
   required String baseCurrency,
 }) {
   final gross = sale.quantity * sale.pricePerUnit;
@@ -615,6 +656,13 @@ Future<void> _showSaleDetail(
         ),
       ),
       actions: [
+        TextButton(
+          onPressed: () {
+            Navigator.pop(dialogContext);
+            onCancel();
+          },
+          child: const Text('Verkauf stornieren'),
+        ),
         FilledButton(
           onPressed: () => Navigator.pop(dialogContext),
           child: const Text('Fertig'),

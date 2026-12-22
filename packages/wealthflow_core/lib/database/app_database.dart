@@ -310,6 +310,9 @@ class PortfolioSales extends Table {
   DateTimeColumn get soldAt => dateTime()();
   DateTimeColumn get createdAt => dateTime()();
 
+  /// Set when the sale was cancelled; it then counts nowhere.
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 }
@@ -732,7 +735,7 @@ final class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 24;
+  int get schemaVersion => 25;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -1044,6 +1047,16 @@ final class AppDatabase extends _$AppDatabase {
       }
       if (from < 24) {
         await migrator.createTable(dividendReceipts);
+      }
+      if (from < 25) {
+        // Created with the column already when coming from an old version.
+        final saleColumns = await customSelect(
+          "PRAGMA table_info('portfolio_sales')",
+        ).get();
+        if (saleColumns.isNotEmpty &&
+            !saleColumns.any((row) => row.data['name'] == 'deleted_at')) {
+          await migrator.addColumn(portfolioSales, portfolioSales.deletedAt);
+        }
       }
     },
   );

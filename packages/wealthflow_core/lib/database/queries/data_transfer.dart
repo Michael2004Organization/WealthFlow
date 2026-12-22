@@ -273,6 +273,15 @@ extension DataTransferQueries on AppDatabase {
         await into(
           portfolioSales,
         ).insert(remote.toCompanion(false), mode: InsertMode.insertOrIgnore);
+        // Cancelled on either side, it stays cancelled.
+        if (remote.deletedAt != null) {
+          await (update(portfolioSales)..where(
+                (row) => row.id.equals(remote.id) & row.deletedAt.isNull(),
+              ))
+              .write(
+                PortfolioSalesCompanion(deletedAt: Value(remote.deletedAt)),
+              );
+        }
       }
       for (final json in rows('portfolioAuditLogs')) {
         final remote = PortfolioAuditLog.fromJson(json);
@@ -519,7 +528,7 @@ extension DataTransferQueries on AppDatabase {
         ? entry.amount
         : -entry.amount;
     double saleEffect(PortfolioSale? sale, String accountId) {
-      if (sale == null) return 0;
+      if (sale == null || sale.deletedAt != null) return 0;
       final credited =
           sale.destinationAccountId ??
           (sale.accountCredited ? sale.accountId : null);
@@ -644,7 +653,7 @@ extension DataTransferQueries on AppDatabase {
     if (bought.isEmpty) return null;
     return bought.fold<double>(0, (sum, row) => sum + row.quantity) -
         side.$3
-            .where((row) => row.investmentId == id)
+            .where((row) => row.investmentId == id && row.deletedAt == null)
             .fold<double>(0, (sum, row) => sum + row.quantity);
   }
 
