@@ -207,7 +207,7 @@ class _Total extends StatelessWidget {
             Text(
               money(value),
               style: TextStyle(
-                fontSize: 18,
+                fontSize: 19,
                 fontWeight: FontWeight.w700,
                 color: value == 0 ? null : color,
               ),
@@ -286,7 +286,7 @@ class _StandingOrderTile extends ConsumerWidget {
             order.amount,
             income: income,
             neutral: linked,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
           ),
           PopupMenuButton<String>(
             onSelected: (value) => _handle(context, ref, value),

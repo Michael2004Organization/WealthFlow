@@ -245,7 +245,9 @@ class _MorePageState extends ConsumerState<MorePage> {
                           width: width,
                           child: Card(
                             child: InkWell(
-                              borderRadius: BorderRadius.circular(20),
+                              borderRadius: BorderRadius.circular(
+                                AppTheme.radiusCard,
+                              ),
                               onTap: () => _open(indexed.$2),
                               child: Padding(
                                 padding: const EdgeInsets.all(16),

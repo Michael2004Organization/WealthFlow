@@ -189,7 +189,7 @@ class _FuelPriceCard extends StatelessWidget {
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
       color: color.withValues(alpha: .12),
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(AppTheme.radiusCard),
       border: Border.all(color: color.withValues(alpha: .35)),
     ),
     child: Padding(

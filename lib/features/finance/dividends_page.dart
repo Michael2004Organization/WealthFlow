@@ -1076,7 +1076,7 @@ class _DividendHero extends StatelessWidget {
               money(yearly, currency: baseCurrency),
               style: Theme.of(context).textTheme.displaySmall?.copyWith(
                 fontWeight: FontWeight.w800,
-                fontSize: 36,
+                fontSize: 34,
                 letterSpacing: -.5,
               ),
             ),
@@ -1084,7 +1084,7 @@ class _DividendHero extends StatelessWidget {
             Text(
               '≈ ${money(yearly / 12, currency: baseCurrency)} pro Monat',
               style: TextStyle(
-                fontSize: 13,
+                fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: colors.income,
               ),
@@ -1103,7 +1103,7 @@ class _DividendHero extends StatelessWidget {
             const SizedBox(height: 8),
             Divider(height: 1, color: colors.border),
             InkWell(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppTheme.radiusControl),
               onTap: onTaxTap,
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
@@ -1190,7 +1190,7 @@ class _DividendGoal extends ConsumerWidget {
     final progress = (monthly / goal).clamp(0.0, 1.0);
     final reached = monthly >= goal;
     return InkWell(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(AppTheme.radiusControl),
       onTap: () => _editGoal(context, ref, goal),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
@@ -1213,7 +1213,7 @@ class _DividendGoal extends ConsumerWidget {
                         : '${money(monthly, currency: currency)} von '
                               '${money(goal, currency: currency)} im Monat · '
                               'noch ${money(goal - monthly, currency: currency)}',
-                    style: const TextStyle(fontSize: 13),
+                    style: const TextStyle(fontSize: 12),
                   ),
                 ),
                 Text(

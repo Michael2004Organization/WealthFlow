@@ -110,7 +110,7 @@ class _GoalCard extends ConsumerWidget {
     final (hint, tone) = _hint(colors);
     return Card(
       child: InkWell(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(AppTheme.radiusCard),
         onTap: () => showSavingsGoalEditor(context, ref, goal: goal),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 8, 20),

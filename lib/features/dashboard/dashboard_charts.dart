@@ -203,7 +203,7 @@ class _MonthSwitcher extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
         border: Border.all(color: WealthColors.of(context).border),
       ),
       child: Row(

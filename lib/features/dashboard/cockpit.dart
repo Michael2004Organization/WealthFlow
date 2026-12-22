@@ -162,7 +162,7 @@ class _Label extends StatelessWidget {
     return Text(
       text,
       style: TextStyle(
-        fontSize: 13,
+        fontSize: 12,
         fontWeight: FontWeight.w600,
         color: color ?? colors.muted,
       ),
@@ -444,7 +444,7 @@ class _NetWorthTile extends ConsumerWidget {
                   '${change >= 0 ? '▲' : '▼'} '
                   '${_hidden(ref, money(change.abs()))} zum Vormonat',
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: colors.amount(income: change >= 0),
                   ),
@@ -561,7 +561,7 @@ class _ReviewTile extends ConsumerWidget {
                     item.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13),
+                    style: const TextStyle(fontSize: 12),
                   ),
                 ),
               ),
@@ -828,7 +828,7 @@ class _BudgetsTile extends ConsumerWidget {
           if (budgets.isEmpty)
             Text(
               'Lege Budgets je Kategorie an, dann rechnet „Frei“ sie mit ein.',
-              style: TextStyle(color: colors.muted, fontSize: 13),
+              style: TextStyle(color: colors.muted, fontSize: 12),
             ),
           for (final progress in budgets.take(limit)) ...[
             Row(
@@ -942,7 +942,7 @@ class _SecurityTile extends ConsumerWidget {
           for (final line in lines)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Text(line, style: const TextStyle(fontSize: 13)),
+              child: Text(line, style: const TextStyle(fontSize: 12)),
             ),
         ],
       ),

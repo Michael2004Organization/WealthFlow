@@ -192,7 +192,9 @@ class _PhoneNavigation extends ConsumerWidget {
                         height: 56,
                         decoration: BoxDecoration(
                           color: scheme.primary,
-                          borderRadius: BorderRadius.circular(18),
+                          borderRadius: BorderRadius.circular(
+                            AppTheme.radiusCard,
+                          ),
                           boxShadow: [
                             BoxShadow(
                               color: scheme.primary.withValues(alpha: .35),
@@ -204,7 +206,9 @@ class _PhoneNavigation extends ConsumerWidget {
                         child: Material(
                           type: MaterialType.transparency,
                           child: InkWell(
-                            borderRadius: BorderRadius.circular(18),
+                            borderRadius: BorderRadius.circular(
+                              AppTheme.radiusCard,
+                            ),
                             onTap: () => startNewBooking(context, ref),
                             child: Icon(
                               Icons.add_rounded,
@@ -311,7 +315,7 @@ class _Sidebar extends ConsumerWidget {
               ),
               Divider(color: colors.border, height: 24),
               InkWell(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppTheme.radiusControl),
                 onTap: () => openMore(ref, 'settings'),
                 child: Padding(
                   padding: const EdgeInsets.all(8),
@@ -325,7 +329,7 @@ class _Sidebar extends ConsumerWidget {
                           name.isEmpty ? 'W' : name[0].toUpperCase(),
                           style: const TextStyle(
                             fontWeight: FontWeight.w700,
-                            fontSize: 13,
+                            fontSize: 12,
                           ),
                         ),
                       ),
@@ -365,15 +369,15 @@ class _SearchButton extends StatelessWidget {
     final colors = WealthColors.of(context);
     return Material(
       color: colors.ground,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppTheme.radiusControl),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
         onTap: onTap,
         child: Container(
           height: 40,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppTheme.radiusControl),
             border: Border.all(color: colors.border),
           ),
           child: Row(

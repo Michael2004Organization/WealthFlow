@@ -343,7 +343,7 @@ class _MasterDataPageState extends ConsumerState<MasterDataPage> {
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
               child: Material(
                 color: colors.incomeSoft,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppTheme.radiusControl),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
                   child: Row(
@@ -1139,7 +1139,7 @@ class _EntryTile extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
                 color: colors.incomeSoft,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppTheme.radiusControl),
               ),
               child: Text(
                 '${usage.total}',
@@ -1374,7 +1374,7 @@ class _Banner extends StatelessWidget {
     final colors = WealthColors.of(context);
     return Material(
       color: colors.expenseSoft,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppTheme.radiusControl),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Row(

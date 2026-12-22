@@ -824,7 +824,7 @@ class _CategoryChart extends StatelessWidget {
                       ).chart[index % WealthColors.of(context).chart.length],
                       titleStyle: const TextStyle(
                         color: Colors.white,
-                        fontSize: 9,
+                        fontSize: 11,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -1057,7 +1057,7 @@ class _CashflowChartState extends State<_CashflowChart> {
           ),
           const SizedBox(height: 8),
           SizedBox(
-            height: 92,
+            height: 112,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               reverse: false,

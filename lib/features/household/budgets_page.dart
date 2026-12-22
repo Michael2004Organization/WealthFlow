@@ -266,7 +266,7 @@ class BudgetBar extends StatelessWidget {
     final left = progress.left;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppTheme.radiusControl),
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           dense ? 0 : 20,
@@ -289,7 +289,7 @@ class BudgetBar extends StatelessWidget {
                 ),
                 Text(
                   '${money(progress.spent)} von ${money(progress.available)}',
-                  style: TextStyle(fontSize: 13, color: colors.muted),
+                  style: TextStyle(fontSize: 12, color: colors.muted),
                 ),
                 if (onDelete != null && !dense)
                   PopupMenuButton<String>(

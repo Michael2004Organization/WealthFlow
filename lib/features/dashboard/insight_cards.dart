@@ -286,7 +286,7 @@ class AllowanceHarvestCard extends ConsumerWidget {
           'Gewinne bis zu dieser Höhe sind dieses Jahr steuerfrei. Verkaufen '
           'und gleich wieder kaufen sichert sie: der höhere Einstand senkt '
           'spätere Steuern. Kosten und Kursschwankung bedenken.',
-          style: TextStyle(color: colors.muted, fontSize: 13),
+          style: TextStyle(color: colors.muted, fontSize: 12),
         ),
         const SizedBox(height: 8),
         for (final item in candidates.take(3))

@@ -598,7 +598,7 @@ class _PortfolioSummary extends StatelessWidget {
                 money(value),
                 style: Theme.of(context).textTheme.displaySmall?.copyWith(
                   fontWeight: FontWeight.w800,
-                  fontSize: 36,
+                  fontSize: 34,
                   letterSpacing: -.5,
                 ),
               ),
@@ -612,7 +612,7 @@ class _PortfolioSummary extends StatelessWidget {
                 '${percent == null ? '' : ' (${positive ? '+' : '−'}${percent.abs().toStringAsFixed(1).replaceAll('.', ',')} %)'}'
                 ' seit Kauf',
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: colors.amount(income: positive),
                 ),

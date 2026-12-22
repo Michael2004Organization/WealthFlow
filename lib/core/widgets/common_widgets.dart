@@ -551,7 +551,7 @@ class EmptyState extends StatelessWidget {
               height: 72,
               decoration: BoxDecoration(
                 color: WealthColors.of(context).incomeSoft,
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: BorderRadius.circular(AppTheme.radiusCard),
               ),
               child: Icon(
                 icon,
@@ -621,7 +621,7 @@ class MetricCard extends StatelessWidget {
     final accent = color ?? Theme.of(context).colorScheme.primary;
     return Card(
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppTheme.radiusCard),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(18),

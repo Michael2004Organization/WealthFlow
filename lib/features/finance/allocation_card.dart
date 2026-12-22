@@ -199,7 +199,7 @@ class _AllocationCardState extends ConsumerState<AllocationCard> {
                       child: Text(
                         money(slice.value),
                         textAlign: TextAlign.right,
-                        style: TextStyle(fontSize: 13, color: colors.muted),
+                        style: TextStyle(fontSize: 12, color: colors.muted),
                       ),
                     ),
                   ],

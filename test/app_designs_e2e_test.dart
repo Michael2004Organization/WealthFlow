@@ -174,6 +174,47 @@ void main() {
           findsWidgets,
         );
         expect(find.byTooltip('Beträge verbergen'), findsOneWidget);
+
+        // Every main section builds without layout errors.
+        final sections = size.width < 600
+            ? const ['Konten', 'Haushalt', 'Mehr']
+            : const [
+                'Konten & Depot',
+                'Haushalt',
+                'Statistik',
+                'Rechner',
+                'Fahrzeuge',
+                'Mehr',
+              ];
+        for (final section in sections) {
+          await tester.tap(find.text(section).first);
+          for (var i = 0; i < 10; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+          expect(tester.takeException(), isNull, reason: section);
+        }
+        if (size.width < 600) {
+          // Phones reach the tools through "Mehr".
+          for (final page in const [
+            'Statistik',
+            'Rechner',
+            'Fahrzeuge',
+            'Budgets',
+            'Stammdaten',
+            'Account',
+          ]) {
+            await tester.tap(find.text(page).first);
+            for (var i = 0; i < 10; i++) {
+              await tester.pump(const Duration(milliseconds: 100));
+            }
+            expect(tester.takeException(), isNull, reason: page);
+            final back = find.byTooltip('Zurück');
+            await tester.tap(
+              back.evaluate().isNotEmpty ? back.first : find.text('Mehr').last,
+            );
+            await tester.pump(const Duration(milliseconds: 300));
+          }
+        }
       });
     }
   }

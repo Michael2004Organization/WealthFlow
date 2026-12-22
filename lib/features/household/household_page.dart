@@ -464,10 +464,10 @@ class _MonthButton extends StatelessWidget {
     final colors = WealthColors.of(context);
     return Material(
       color: selected ? colors.incomeSoft : Colors.transparent,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppTheme.radiusControl),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
           child: Column(
@@ -527,7 +527,7 @@ class _MonthSummary extends StatelessWidget {
       return tooltip == null ? child : Tooltip(message: tooltip, child: child);
     }
 
-    const valueStyle = TextStyle(fontSize: 17, fontWeight: FontWeight.w800);
+    const valueStyle = TextStyle(fontSize: 16, fontWeight: FontWeight.w800);
     final figures = [
       figure('Einnahmen', AmountText(income, income: true, style: valueStyle)),
       figure('Ausgaben', AmountText(expense, income: false, style: valueStyle)),
@@ -804,7 +804,7 @@ class _EntryTile extends ConsumerWidget {
             entry.amount,
             income: positive,
             neutral: linked,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
           ),
           PopupMenuButton<String>(
             onSelected: (value) => _handleAction(context, ref, value),
