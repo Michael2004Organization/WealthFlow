@@ -703,6 +703,14 @@ class _HouseholdMenu extends ConsumerWidget {
           title: Text('Budgets'),
         ),
       ),
+      PopupMenuItem(
+        value: 'cashflow',
+        child: ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(Icons.show_chart_rounded),
+          title: Text('Cashflow-Vorschau'),
+        ),
+      ),
     ],
   );
 }

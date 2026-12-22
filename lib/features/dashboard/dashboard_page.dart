@@ -23,6 +23,7 @@ import 'cockpit.dart';
 import 'insight_cards.dart';
 import '../finance/dividend_prompt.dart';
 import '../household/budgets_page.dart';
+import '../household/cashflow_page.dart';
 import '../household/standing_orders_page.dart';
 import '../household/subscriptions_page.dart';
 import '../search/search_page.dart';
@@ -813,6 +814,11 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     ]..sort((a, b) => a.date.compareTo(b.date));
 
     final review = <CockpitReview>[
+      for (final (:account, :day) in ref.watch(accountsRunningLowProvider))
+        CockpitReview(
+          '${account.label} im Minus ab ${day.date.day}.${day.date.month}.',
+          (ref) => openMore(ref, 'cashflow'),
+        ),
       if (pendingPayouts > 0)
         CockpitReview(
           pendingPayouts == 1
