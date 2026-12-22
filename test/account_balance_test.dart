@@ -71,6 +71,7 @@ void main() {
       investments: const [],
       purchases: const [],
       sales: const [],
+      receipts: const [],
     );
 
     expect(balance, closeTo(7069.28, 0.001));

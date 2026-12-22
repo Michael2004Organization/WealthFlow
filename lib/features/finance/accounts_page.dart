@@ -12,6 +12,7 @@ import '../../app/app_theme.dart';
 import '../../core/providers.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/save_feedback.dart';
+import 'reconcile_dialog.dart';
 
 class AccountsPage extends ConsumerStatefulWidget {
   const AccountsPage({super.key});
@@ -39,6 +40,9 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
     final sales =
         ref.watch(portfolioSalesProvider).valueOrNull ??
         const <PortfolioSale>[];
+    final receipts =
+        ref.watch(dividendReceiptsProvider).valueOrNull ??
+        const <DividendReceipt>[];
     return Padding(
       padding: const EdgeInsets.all(24),
       child: Center(
@@ -91,6 +95,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                               investments: investments,
                               purchases: purchases,
                               sales: sales,
+                              receipts: receipts,
                             ),
                             item.currency,
                           ),
@@ -276,6 +281,9 @@ class _AccountCard extends ConsumerWidget {
     final sales =
         ref.watch(portfolioSalesProvider).valueOrNull ??
         const <PortfolioSale>[];
+    final receipts =
+        ref.watch(dividendReceiptsProvider).valueOrNull ??
+        const <DividendReceipt>[];
     final currentBalance = accountBalanceAt(
       account: account,
       date: DateTime.now(),
@@ -284,6 +292,7 @@ class _AccountCard extends ConsumerWidget {
       investments: investments,
       purchases: purchases,
       sales: sales,
+      receipts: receipts,
     );
     return Card(
       child: InkWell(
@@ -347,6 +356,13 @@ class _AccountCard extends ConsumerWidget {
                         onMoveDown?.call();
                       } else if (value == 'edit') {
                         await showAccountEditor(context, ref, account: account);
+                      } else if (value == 'reconcile') {
+                        await showReconcileDialog(
+                          context,
+                          ref,
+                          account: account,
+                          current: currentBalance,
+                        );
                       } else if (value == 'history') {
                         await _showBalanceHistory(context, ref, account);
                       } else if (value == 'delete' &&
@@ -357,13 +373,20 @@ class _AccountCard extends ConsumerWidget {
                               account,
                               ref.read(ledgerEntriesProvider).valueOrNull ??
                                   const <LedgerEntry>[],
+                              ref.read(standingOrdersProvider).valueOrNull ??
+                                  const <StandingOrder>[],
                             ),
                           )) {
                         final userId = ref.read(currentUserIdProvider);
-                        if (userId != null) {
-                          await ref
-                              .read(databaseProvider)
-                              .deleteAccount(account.id, userId);
+                        if (userId != null && context.mounted) {
+                          await saveWithFeedback(
+                            context,
+                            () => ref
+                                .read(databaseProvider)
+                                .deleteAccount(account.id, userId),
+                            failure: 'Löschen fehlgeschlagen',
+                            source: 'Konto löschen',
+                          );
                         }
                       }
                     },
@@ -386,6 +409,10 @@ class _AccountCard extends ConsumerWidget {
                       const PopupMenuItem(
                         value: 'edit',
                         child: Text('Bearbeiten'),
+                      ),
+                      const PopupMenuItem(
+                        value: 'reconcile',
+                        child: Text('Mit Bank abgleichen'),
                       ),
                       const PopupMenuItem(
                         value: 'history',
@@ -648,10 +675,15 @@ Future<void> _showBalanceHistory(
                     );
                     if (!confirmed) return;
                     final userId = dialogRef.read(currentUserIdProvider);
-                    if (userId != null) {
-                      await dialogRef
-                          .read(databaseProvider)
-                          .deleteAccountBalanceHistory(row.id, userId);
+                    if (userId != null && context.mounted) {
+                      await saveWithFeedback(
+                        context,
+                        () => dialogRef
+                            .read(databaseProvider)
+                            .deleteAccountBalanceHistory(row.id, userId),
+                        failure: 'Löschen fehlgeschlagen',
+                        source: 'Kontostand löschen',
+                      );
                     }
                   },
                   icon: const Icon(Icons.delete_outline_rounded),
@@ -778,7 +810,7 @@ Future<void> _addBalanceHistoryPoint(
   disposeAfterClose(available);
 }
 
-double? _parseAccountNumber(String? value) => parseAmount(value);
+double? _parseAccountNumber(String? value) => parseMoney(value);
 
 Future<void> showAccountEditor(
   BuildContext context,
@@ -1003,7 +1035,7 @@ class _AccountEditorState extends State<_AccountEditor> {
     );
   }
 
-  double? _parse(String? value) => parseAmount(value);
+  double? _parse(String? value) => parseMoney(value);
 
   Future<void> _pickValidFrom() async {
     final selected = await showDatePicker(
@@ -1044,9 +1076,28 @@ class _AccountEditorState extends State<_AccountEditor> {
   }
 }
 
-String _deleteAccountMessage(Account account, List<LedgerEntry> entries) {
+String _deleteAccountMessage(
+  Account account,
+  List<LedgerEntry> entries,
+  List<StandingOrder> orders,
+) {
   final count = entries.where((entry) => entry.accountId == account.id).length;
-  final base = '${account.label} wird aus allen Übersichten entfernt.';
+  final today = DateUtils.dateOnly(DateTime.now());
+  final running = orders
+      .where(
+        (order) =>
+            (order.accountId == account.id ||
+                order.targetAccountId == account.id) &&
+            (order.endDate == null || order.endDate!.isAfter(today)),
+      )
+      .length;
+  final base =
+      '${account.label} wird aus allen Übersichten entfernt.'
+      '${running == 0
+          ? ''
+          : running == 1
+          ? ' Ein laufender Dauerauftrag auf diesem Konto wird beendet.'
+          : ' $running laufende Daueraufträge auf diesem Konto werden beendet.'}';
   if (count == 0) return base;
   return '$base ${count == 1 ? 'Eine Buchung bleibt' : '$count Buchungen bleiben'} '
       'im Haushaltsbuch erhalten, wird aber keinem Konto mehr zugerechnet.';

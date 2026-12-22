@@ -31,7 +31,7 @@ class _AccountTargetCalculatorState
         ? _accountId
         : accounts.firstOrNull?.id;
     final account = accounts.where((item) => item.id == selectedId).firstOrNull;
-    final target = _value(_target.text);
+    final target = _money(_target.text);
     final today = DateTime.now();
     final todayOnly = DateTime(today.year, today.month, today.day);
     final plannedAll =

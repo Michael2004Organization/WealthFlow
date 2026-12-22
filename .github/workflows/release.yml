@@ -26,6 +26,8 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          # Wie in .claude/hooks/session-start.sh; beide gemeinsam anheben.
+          flutter-version: 3.47.6
           cache: true
       - run: flutter pub get
       - name: Signierschlüssel einrichten (falls hinterlegt)
@@ -60,6 +62,8 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          # Wie in .claude/hooks/session-start.sh; beide gemeinsam anheben.
+          flutter-version: 3.47.6
           cache: true
       - run: flutter pub get
       - run: flutter build windows --release

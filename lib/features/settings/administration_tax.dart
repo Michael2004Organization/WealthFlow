@@ -710,7 +710,7 @@ Future<void> _editMaximumAllowance(
             suffixText: '€',
           ),
           validator: (value) {
-            final parsed = parseAmount(value);
+            final parsed = parseMoney(value);
             return parsed == null || parsed < 0 ? 'Ungültiger Betrag' : null;
           },
         ),
@@ -738,7 +738,7 @@ Future<void> _editMaximumAllowance(
           .read(databaseProvider)
           .setMaximumTaxAllowance(
             actorUserId: actor,
-            amount: parseAmount(controller.text)!,
+            amount: parseMoney(controller.text)!,
           );
     }
   }

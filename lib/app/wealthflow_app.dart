@@ -9,15 +9,33 @@ import 'app_lifecycle_guard.dart';
 import 'app_shell.dart';
 import 'app_theme.dart';
 
-class WealthFlowApp extends ConsumerWidget {
+class WealthFlowApp extends ConsumerStatefulWidget {
   const WealthFlowApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<WealthFlowApp> createState() => _WealthFlowAppState();
+}
+
+class _WealthFlowAppState extends ConsumerState<WealthFlowApp> {
+  var _navigator = GlobalKey<NavigatorState>();
+
+  @override
+  Widget build(BuildContext context) {
+    // Signing out starts over with a new navigator, so no page or dialog of
+    // the user stays open above the login.
+    ref.listen(authControllerProvider.select((auth) => auth.status), (
+      previous,
+      next,
+    ) {
+      if (previous == AuthStatus.signedIn && next != AuthStatus.signedIn) {
+        setState(() => _navigator = GlobalKey<NavigatorState>());
+      }
+    });
     final auth = ref.watch(authControllerProvider);
     final themeMode = ref.watch(themeModeProvider);
     final design = ref.watch(designProvider);
     return MaterialApp(
+      navigatorKey: _navigator,
       title: 'WealthFlow',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(design),
@@ -26,12 +44,16 @@ class WealthFlowApp extends ConsumerWidget {
       locale: const Locale('de', 'DE'),
       supportedLocales: const [Locale('de', 'DE')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      // Around the navigator, so the lock also covers open dialogs.
+      builder: (_, child) => auth.status == AuthStatus.signedIn
+          ? AppLifecycleGuard(child: child!)
+          : child!,
       home: AnimatedSwitcher(
         duration: const Duration(milliseconds: 350),
         child: switch (auth.status) {
           AuthStatus.loading => const _AppLoading(key: ValueKey('loading')),
           AuthStatus.signedOut => const AuthPage(key: ValueKey('auth')),
-          AuthStatus.signedIn => const AppLifecycleGuard(
+          AuthStatus.signedIn => const CurrencyScope(
             key: ValueKey('shell'),
             child: AppShell(),
           ),

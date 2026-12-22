@@ -38,16 +38,16 @@ class _CompoundCalculatorState extends ConsumerState<_CompoundCalculator> {
       (sum, item) =>
           sum + ref.read(currencyConverterProvider).investmentValue(item),
     );
-    final start = _advanced ? 0.0 : _value(_start.text);
+    final start = _advanced ? 0.0 : _money(_start.text);
     final selected = investments
         .where((item) => _selectedInvestments.contains(item.id))
         .toList();
     final monthly = _advanced
         ? selected.fold<double>(
             0,
-            (sum, item) => sum + _value(_savingFor(item).text),
+            (sum, item) => sum + _money(_savingFor(item).text),
           )
-        : _value(_monthly.text);
+        : _money(_monthly.text);
     final rate = _value(_rate.text) / 100 / 12;
     final years = _value(_years.text).round().clamp(1, 80);
     final months = years * 12;
@@ -326,7 +326,7 @@ class _CompoundCalculatorState extends ConsumerState<_CompoundCalculator> {
 
   double _advancedValue(List<Investment> items, int months) =>
       items.fold<double>(0, (sum, item) {
-        final monthly = _value(_savingFor(item).text);
+        final monthly = _money(_savingFor(item).text);
         final rate = _value(_rateFor(item).text) / 100 / 12;
         final value = rate == 0
             ? monthly * months

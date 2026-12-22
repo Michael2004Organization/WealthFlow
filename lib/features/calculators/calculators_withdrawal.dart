@@ -23,13 +23,13 @@ class _WithdrawalCalculatorState extends State<_WithdrawalCalculator> {
 
   @override
   Widget build(BuildContext context) {
-    final capital = _value(_capital.text);
+    final capital = _money(_capital.text);
     final monthlyRate = _value(_rate.text) / 100 / 12;
     final months = (_value(_years.text).clamp(1, 100) * 12).round();
     final monthly = monthlyRate == 0
         ? capital / months
         : capital * monthlyRate / (1 - math.pow(1 + monthlyRate, -months));
-    final wanted = _value(_withdrawal.text);
+    final wanted = _money(_withdrawal.text);
     final durationMonths = wanted <= 0
         ? 0.0
         : monthlyRate == 0

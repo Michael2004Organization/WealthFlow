@@ -66,7 +66,7 @@ extension StandingOrderQueries on AppDatabase {
         dayOfMonth: order.dayOfMonth,
         start: order.startDate,
         end: order.endDate,
-        after: order.lastDueDate,
+        lastBooked: order.lastDueDate,
         through: now,
       );
       if (dates.isEmpty) continue;
@@ -84,13 +84,27 @@ extension StandingOrderQueries on AppDatabase {
           if (!existing.contains(_standingOrderEntryId(order, date)))
             ..._standingOrderEntries(order, date),
       ];
-      await transaction(() async {
-        if (entries.isNotEmpty) await saveLedgerEntries(entries);
-        // Not an edit of the order, so updatedAt stays: a change made on
-        // another device in the meantime still wins on sync.
-        await (update(standingOrders)..where((row) => row.id.equals(order.id)))
-            .write(StandingOrdersCompanion(lastDueDate: Value(dates.last)));
-      });
+      try {
+        await transaction(() async {
+          if (entries.isNotEmpty) await saveLedgerEntries(entries);
+          // Not an edit of the order, so updatedAt stays: a change made on
+          // another device in the meantime still wins on sync.
+          await (update(standingOrders)
+                ..where((row) => row.id.equals(order.id)))
+              .write(StandingOrdersCompanion(lastDueDate: Value(dates.last)));
+        });
+      } on StateError catch (error, stackTrace) {
+        // For example an account that is gone. The order stays due, and
+        // the accounts and all other orders keep working.
+        await logError(
+          userId: userId,
+          source: 'Dauerauftrag',
+          error: error,
+          stackTrace: stackTrace,
+          details: order.id,
+        );
+        continue;
+      }
       created = created || entries.isNotEmpty;
     }
     if (created) _schedulePersist(userId);

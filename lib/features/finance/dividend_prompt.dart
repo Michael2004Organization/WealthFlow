@@ -280,7 +280,7 @@ Future<void> showDividendReceiptDialog(
                     helperText:
                         'Erwartet: ${money(payment.tax.net, currency: payment.accountCurrency)}',
                   ),
-                  validator: (value) => (parseAmount(value) ?? 0) <= 0
+                  validator: (value) => (parseMoney(value) ?? 0) <= 0
                       ? 'Bitte einen positiven Betrag eingeben.'
                       : null,
                 ),
@@ -371,7 +371,7 @@ Future<void> showDividendReceiptDialog(
       ),
     ),
   );
-  final value = parseAmount(amount.text) ?? 0;
+  final value = parseMoney(amount.text) ?? 0;
   disposeAfterClose(amount);
   if (confirmed != true || accountId == null || !context.mounted) return;
   final database = ref.read(databaseProvider);

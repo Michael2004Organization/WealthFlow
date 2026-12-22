@@ -47,6 +47,9 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
     final sales =
         ref.watch(portfolioSalesProvider).valueOrNull ??
         const <PortfolioSale>[];
+    final receipts =
+        ref.watch(dividendReceiptsProvider).valueOrNull ??
+        const <DividendReceipt>[];
     final entries = asyncEntries.valueOrNull ?? const <LedgerEntry>[];
     final physicalAssets =
         ref.watch(physicalAssetsProvider).valueOrNull ??
@@ -76,6 +79,7 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
       investments: investments,
       purchases: purchases,
       sales: sales,
+      receipts: receipts,
     );
     final selectedAccountId = _effectiveAccountId(bookingAccounts, preference);
     final phone = MediaQuery.sizeOf(context).width < 600;
@@ -614,9 +618,12 @@ class _DayHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = WealthColors.of(context);
     final today = DateTime.now();
-    final difference = day
-        .difference(DateTime(today.year, today.month, today.day))
-        .inDays;
+    // In UTC every day has 24 hours, also when the clocks change.
+    final difference = DateTime.utc(
+      day.year,
+      day.month,
+      day.day,
+    ).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
     final date = shortDate(day);
     final label = switch (difference) {
       0 => 'Heute, $date',
@@ -694,6 +701,22 @@ class _HouseholdMenu extends ConsumerWidget {
           contentPadding: EdgeInsets.zero,
           leading: Icon(Icons.donut_large_rounded),
           title: Text('Budgets'),
+        ),
+      ),
+      PopupMenuItem(
+        value: 'cashflow',
+        child: ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(Icons.show_chart_rounded),
+          title: Text('Cashflow-Vorschau'),
+        ),
+      ),
+      PopupMenuItem(
+        value: 'savingsGoals',
+        child: ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(Icons.flag_rounded),
+          title: Text('Sparziele'),
         ),
       ),
     ],
@@ -794,22 +817,32 @@ class _EntryTile extends ConsumerWidget {
                   child: Text('Dauerauftrag bearbeiten'),
                 )
               else if (recurring && entry.sourceType != 'vehicle') ...[
-                if (!linked)
+                if (!linked) ...[
+                  const PopupMenuItem(
+                    value: 'edit-following',
+                    child: Text('Diese und folgende bearbeiten'),
+                  ),
                   const PopupMenuItem(
                     value: 'edit-series',
                     child: Text('Ganze Serie bearbeiten'),
                   ),
+                ],
                 const PopupMenuItem(
                   value: 'convert',
                   child: Text('In Dauerauftrag umwandeln'),
                 ),
               ],
               const PopupMenuItem(value: 'delete', child: Text('Löschen')),
-              if (recurring && !fromOrder)
+              if (recurring && !fromOrder) ...[
+                const PopupMenuItem(
+                  value: 'delete-following',
+                  child: Text('Diese und folgende löschen'),
+                ),
                 const PopupMenuItem(
                   value: 'delete-series',
                   child: Text('Ganze Serie löschen'),
                 ),
+              ],
             ],
           ),
         ],
@@ -826,8 +859,14 @@ class _EntryTile extends ConsumerWidget {
       await showEntryEditor(context, ref, entry: entry);
       return;
     }
-    if (value == 'edit-series') {
-      await showEntryEditor(context, ref, entry: entry, editSeries: true);
+    if (value == 'edit-series' || value == 'edit-following') {
+      await showEntryEditor(
+        context,
+        ref,
+        entry: entry,
+        editSeries: true,
+        seriesFrom: value == 'edit-following' ? entry.bookingDate : null,
+      );
       return;
     }
     if (value == 'standing-order') {
@@ -847,12 +886,23 @@ class _EntryTile extends ConsumerWidget {
       await _convertToStandingOrder(context, ref);
       return;
     }
-    final series = value == 'delete-series';
+    final following = value == 'delete-following';
+    final series = following || value == 'delete-series';
+    final from = following ? DateUtils.dateOnly(entry.bookingDate) : null;
     final confirmed = await confirmDelete(
       context,
-      title: series ? 'Ganze Serie löschen?' : 'Buchung löschen?',
-      message: series
-          ? 'Alle geplanten Buchungen dieser Monatsserie werden entfernt.'
+      title: following
+          ? 'Diese und folgende löschen?'
+          : series
+          ? 'Ganze Serie löschen?'
+          : 'Buchung löschen?',
+      message: following
+          ? 'Alle Buchungen dieser Monatsserie ab dem '
+                '${DateFormat('dd.MM.yyyy').format(entry.bookingDate)} werden '
+                'entfernt. Frühere bleiben erhalten.'
+          : series
+          ? 'Alle Buchungen dieser Monatsserie werden entfernt, auch die '
+                'vergangenen.'
           : entry.sourceType == 'transfer' || entry.sourceType == 'saving'
           ? 'Beide Seiten der Umbuchung werden entfernt und beide Kontostände korrigiert.'
           : 'Diese Buchung wird aus allen Auswertungen entfernt.',
@@ -869,7 +919,11 @@ class _EntryTile extends ConsumerWidget {
         (entry.sourceType == 'transfer' || entry.sourceType == 'saving') &&
         entry.sourceId.isNotEmpty;
     final removed = series
-        ? allEntries.where((item) => item.recurrenceId == entry.recurrenceId)
+        ? allEntries.where(
+            (item) =>
+                item.recurrenceId == entry.recurrenceId &&
+                (from == null || !item.bookingDate.isBefore(from)),
+          )
         : linked
         ? allEntries.where((item) => item.sourceId == entry.sourceId)
         : [entry];
@@ -878,7 +932,11 @@ class _EntryTile extends ConsumerWidget {
       context,
       () async {
         if (series) {
-          await database.deleteLedgerSeries(entry.recurrenceId, userId);
+          await database.deleteLedgerSeries(
+            entry.recurrenceId,
+            userId,
+            from: from,
+          );
         } else if (linked) {
           await database.deleteLinkedLedgerEntries(entry.sourceId, userId);
         } else {

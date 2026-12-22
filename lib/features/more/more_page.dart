@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/providers.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../household/budgets_page.dart';
+import '../household/cashflow_page.dart';
+import '../household/savings_goals_page.dart';
 import '../household/standing_orders_page.dart';
 import '../household/subscriptions_page.dart';
 import '../reminders/reminders_page.dart';
@@ -27,6 +29,8 @@ class _MorePageState extends ConsumerState<MorePage> {
     'calculators',
     'vehicles',
     'budgets',
+    'cashflow',
+    'savingsGoals',
     'standingOrders',
     'reminders',
     'search',
@@ -70,6 +74,20 @@ class _MorePageState extends ConsumerState<MorePage> {
       'Monatliche Grenzen je Kategorie',
       Icons.donut_large_rounded,
       BudgetsPage(),
+    ),
+    _MoreDestination(
+      'cashflow',
+      'Cashflow-Vorschau',
+      'Wie sich dein Kontostand entwickelt',
+      Icons.show_chart_rounded,
+      CashflowPage(),
+    ),
+    _MoreDestination(
+      'savingsGoals',
+      'Sparziele',
+      'Worauf du sparst und was dafür nötig ist',
+      Icons.flag_rounded,
+      SavingsGoalsPage(),
     ),
     _MoreDestination(
       'subscriptions',
@@ -361,6 +379,8 @@ class _MorePageState extends ConsumerState<MorePage> {
     'calculators',
     'vehicles',
     'budgets',
+    'cashflow',
+    'savingsGoals',
     'standingOrders',
     'reminders',
     'search',

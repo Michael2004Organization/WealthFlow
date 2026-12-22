@@ -23,6 +23,7 @@ import 'cockpit.dart';
 import 'insight_cards.dart';
 import '../finance/dividend_prompt.dart';
 import '../household/budgets_page.dart';
+import '../household/cashflow_page.dart';
 import '../household/standing_orders_page.dart';
 import '../household/subscriptions_page.dart';
 import '../search/search_page.dart';
@@ -82,6 +83,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     final sales =
         ref.watch(portfolioSalesProvider).valueOrNull ??
         const <PortfolioSale>[];
+    final allReceipts =
+        ref.watch(dividendReceiptsProvider).valueOrNull ??
+        const <DividendReceipt>[];
     final standingOrders =
         ref.watch(standingOrdersProvider).valueOrNull ??
         const <StandingOrder>[];
@@ -112,6 +116,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
               investments: investments,
               purchases: purchases,
               sales: sales,
+              receipts: allReceipts,
             ),
             account.currency,
           ),
@@ -339,6 +344,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
       entries: entries,
       purchases: purchases,
       sales: sales,
+      receipts: allReceipts,
       standingOrders: standingOrders,
       budgets: budgets,
       snapshots: snapshots,
@@ -656,6 +662,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     required List<LedgerEntry> entries,
     required List<InvestmentPurchase> purchases,
     required List<PortfolioSale> sales,
+    required List<DividendReceipt> receipts,
     required List<StandingOrder> standingOrders,
     required List<CategoryBudget> budgets,
     required List<NetWorthSnapshot> snapshots,
@@ -691,6 +698,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
               investments: investments,
               purchases: purchases,
               sales: sales,
+              receipts: receipts,
             ),
             account.currency,
           ),
@@ -806,6 +814,11 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     ]..sort((a, b) => a.date.compareTo(b.date));
 
     final review = <CockpitReview>[
+      for (final (:account, :day) in ref.watch(accountsRunningLowProvider))
+        CockpitReview(
+          '${account.label} im Minus ab ${day.date.day}.${day.date.month}.',
+          (ref) => openMore(ref, 'cashflow'),
+        ),
       if (pendingPayouts > 0)
         CockpitReview(
           pendingPayouts == 1

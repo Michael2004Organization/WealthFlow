@@ -63,12 +63,12 @@ class _FreedomCalculatorState extends ConsumerState<_FreedomCalculator> {
       _usePortfolio = preference.freedomUsePortfolio;
     }
     final age = _value(_age.text).clamp(0, 100).toDouble();
-    final start = (_usePortfolio ? portfolio : _value(_start.text))
+    final start = (_usePortfolio ? portfolio : _money(_start.text))
         .clamp(0, double.infinity)
         .toDouble();
-    final saving = _value(_saving.text).clamp(0, double.infinity).toDouble();
-    final payout = _value(_payout.text).clamp(0, double.infinity).toDouble();
-    final dividends = _value(_dividends.text).clamp(0, payout).toDouble();
+    final saving = _money(_saving.text).clamp(0, double.infinity).toDouble();
+    final payout = _money(_payout.text).clamp(0, double.infinity).toDouble();
+    final dividends = _money(_dividends.text).clamp(0, payout).toDouble();
     final taxRate = (_value(_taxRate.text) / 100).clamp(0, .99).toDouble();
     final netDividends = _considerTaxes ? dividends * (1 - taxRate) : dividends;
     final withdrawalRate = _value(_withdrawalRate.text) / 100;
@@ -384,7 +384,7 @@ class _FreedomCalculatorState extends ConsumerState<_FreedomCalculator> {
           .saveFreedomCalculator(
             preference.userId,
             age: _value(_age.text),
-            startCapital: _value(_start.text),
+            startCapital: _money(_start.text),
             usePortfolio: _usePortfolio,
           );
     });

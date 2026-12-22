@@ -210,3 +210,5 @@ class _Result extends StatelessWidget {
 }
 
 double _value(String input) => parseAmount(input) ?? 0;
+
+double _money(String input) => parseMoney(input) ?? 0;

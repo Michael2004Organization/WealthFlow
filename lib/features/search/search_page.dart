@@ -477,6 +477,18 @@ final _commandList = <_Command>[
   ),
   _more('Budgets', Icons.donut_large_rounded, 'budgets', 'grenzen'),
   _more(
+    'Cashflow-Vorschau',
+    Icons.show_chart_rounded,
+    'cashflow',
+    'prognose kontostand minus zukunft',
+  ),
+  _more(
+    'Sparziele',
+    Icons.flag_rounded,
+    'savingsGoals',
+    'sparziel sparen urlaub rate',
+  ),
+  _more(
     'Abos & Verträge',
     Icons.autorenew_rounded,
     'subscriptions',

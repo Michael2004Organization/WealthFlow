@@ -515,10 +515,15 @@ Future<void> _deleteSchedule(
     return;
   }
   final userId = ref.read(currentUserIdProvider);
-  if (userId != null) {
-    await ref
-        .read(databaseProvider)
-        .deleteDividendSchedule(schedule.id, userId);
+  if (userId != null && context.mounted) {
+    await saveWithFeedback(
+      context,
+      () => ref
+          .read(databaseProvider)
+          .deleteDividendSchedule(schedule.id, userId),
+      failure: 'Löschen fehlgeschlagen',
+      source: 'Auszahlung löschen',
+    );
   }
 }
 

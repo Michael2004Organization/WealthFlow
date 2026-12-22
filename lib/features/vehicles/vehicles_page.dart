@@ -287,10 +287,15 @@ class _VehicleCard extends ConsumerWidget {
                       );
                       if (!context.mounted || !confirmed) return;
                       final userId = ref.read(currentUserIdProvider);
-                      if (userId != null) {
-                        await ref
-                            .read(databaseProvider)
-                            .deleteVehicle(vehicle.id, userId);
+                      if (userId != null && context.mounted) {
+                        await saveWithFeedback(
+                          context,
+                          () => ref
+                              .read(databaseProvider)
+                              .deleteVehicle(vehicle.id, userId),
+                          failure: 'Löschen fehlgeschlagen',
+                          source: 'Fahrzeug löschen',
+                        );
                       }
                     }
                   },
@@ -550,7 +555,7 @@ class _VehicleEditorState extends State<_VehicleEditor> {
         validator: (value) =>
             (value?.trim().isEmpty ?? true) ? 'Pflichtfeld' : null,
       );
-  double? _number(String? value) => parseAmount(value);
+  double? _number(String? value) => parseMoney(value);
   Future<void> _pickPurchaseDate() async {
     final selected = await showDatePicker(
       context: context,
@@ -801,7 +806,7 @@ class _CostEditorState extends State<_CostEditor> {
       FilledButton(onPressed: _save, child: const Text('Speichern')),
     ],
   );
-  double? _number(String? value) => parseAmount(value);
+  double? _number(String? value) => parseMoney(value);
   Future<void> _pickDate() async {
     final value = await showDatePicker(
       context: context,

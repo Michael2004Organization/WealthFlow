@@ -69,10 +69,15 @@ class _PhysicalAssetTile extends ConsumerWidget {
                       message: '${asset.name} wird aus dem Portfolio entfernt.',
                     )) {
                   final userId = ref.read(currentUserIdProvider);
-                  if (userId != null) {
-                    await ref
-                        .read(databaseProvider)
-                        .deletePhysicalAsset(asset.id, userId);
+                  if (userId != null && context.mounted) {
+                    await saveWithFeedback(
+                      context,
+                      () => ref
+                          .read(databaseProvider)
+                          .deletePhysicalAsset(asset.id, userId),
+                      failure: 'Löschen fehlgeschlagen',
+                      source: 'Wertgegenstand löschen',
+                    );
                   }
                 }
               },

@@ -57,6 +57,7 @@ final class ServerSync {
     'vehicleCosts': 'vehicle_costs',
     'standingOrders': 'standing_orders',
     'categoryBudgets': 'category_budgets',
+    'savingsGoals': 'savings_goals',
     'dividendReceipts': 'dividend_receipts',
     'masterData': 'master_data',
     'reminders': 'reminders',

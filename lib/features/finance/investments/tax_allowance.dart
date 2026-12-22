@@ -226,7 +226,7 @@ Future<void> _editTaxAllowance(
             helperText: 'Administrativer Höchstbetrag: ${money(maximum)}',
           ),
           validator: (value) {
-            final parsed = parseAmount(value);
+            final parsed = parseMoney(value);
             if (parsed == null || parsed < 0) return 'Ungültiger Betrag';
             if (parsed > maximum) return 'Höchstbetrag überschritten';
             return null;
@@ -257,7 +257,7 @@ Future<void> _editTaxAllowance(
             preference
                 .toCompanion(false)
                 .copyWith(
-                  taxAllowance: Value(parseAmount(controller.text)!),
+                  taxAllowance: Value(parseMoney(controller.text)!),
                   updatedAt: Value(DateTime.now().toUtc()),
                 ),
           );

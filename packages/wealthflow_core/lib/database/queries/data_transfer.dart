@@ -43,6 +43,9 @@ extension DataTransferQueries on AppDatabase {
     final budgetRows = await (select(
       categoryBudgets,
     )..where((r) => r.userId.equals(userId))).get();
+    final goalRows = await (select(
+      savingsGoals,
+    )..where((r) => r.userId.equals(userId))).get();
     final receiptRows = await (select(
       dividendReceipts,
     )..where((r) => r.userId.equals(userId))).get();
@@ -90,6 +93,7 @@ extension DataTransferQueries on AppDatabase {
       'vehicleCosts': costRows.map((e) => e.toJson()).toList(),
       'standingOrders': standingOrderRows.map((e) => e.toJson()).toList(),
       'categoryBudgets': budgetRows.map((e) => e.toJson()).toList(),
+      'savingsGoals': goalRows.map((e) => e.toJson()).toList(),
       'dividendReceipts': receiptRows.map((e) => e.toJson()).toList(),
       'masterData': masterRows.map((e) => e.toJson()).toList(),
       'reminders': reminderRows.map((e) => e.toJson()).toList(),
@@ -138,6 +142,12 @@ extension DataTransferQueries on AppDatabase {
       )..where((r) => r.userId.equals(userId))).get())
         row.id: row,
     };
+    final localPositions = {
+      for (final row in await (select(
+        investments,
+      )..where((r) => r.userId.equals(userId))).get())
+        row.id: row,
+    };
     final localEntries = {
       for (final row in await (select(
         ledgerEntries,
@@ -156,10 +166,21 @@ extension DataTransferQueries on AppDatabase {
       )..where((r) => r.userId.equals(userId))).get())
         row.id: row,
     };
+    final localReceipts = {
+      for (final row in await (select(
+        dividendReceipts,
+      )..where((r) => r.userId.equals(userId))).get())
+        row.id: row,
+    };
+    final remoteReceipts = {
+      for (final json in rows('dividendReceipts'))
+        json['id'] as String: DividendReceipt.fromJson(json),
+    };
     final remoteEntries = {
       for (final json in rows('ledgerEntries'))
         json['id'] as String: LedgerEntry.fromJson(json),
     };
+    final remotePositions = <String, Investment>{};
     final remoteSales = <String, PortfolioSale>{};
     final remotePurchases = <String, InvestmentPurchase>{};
     final balanceFromFile = <String>{};
@@ -198,6 +219,7 @@ extension DataTransferQueries on AppDatabase {
           'stockId': stockIdReplacements[stockId] ?? stockId,
         });
         if (remote.userId != userId) continue;
+        remotePositions[remote.id] = remote;
         final local = await (select(
           investments,
         )..where((row) => row.id.equals(remote.id))).getSingleOrNull();
@@ -255,6 +277,15 @@ extension DataTransferQueries on AppDatabase {
         await into(
           portfolioSales,
         ).insert(remote.toCompanion(false), mode: InsertMode.insertOrIgnore);
+        // Cancelled on either side, it stays cancelled.
+        if (remote.deletedAt != null) {
+          await (update(portfolioSales)..where(
+                (row) => row.id.equals(remote.id) & row.deletedAt.isNull(),
+              ))
+              .write(
+                PortfolioSalesCompanion(deletedAt: Value(remote.deletedAt)),
+              );
+        }
       }
       for (final json in rows('portfolioAuditLogs')) {
         final remote = PortfolioAuditLog.fromJson(json);
@@ -395,6 +426,19 @@ extension DataTransferQueries on AppDatabase {
           ).insertOnConflictUpdate(remote.toCompanion(false));
         }
       }
+      for (final json in rows('savingsGoals')) {
+        final remote = SavingsGoal.fromJson(json);
+        if (remote.userId != userId) continue;
+        final local = await (select(
+          savingsGoals,
+        )..where((row) => row.id.equals(remote.id))).getSingleOrNull();
+        if (local != null && local.userId != userId) continue;
+        if (local == null || remote.updatedAt.isAfter(local.updatedAt)) {
+          await into(
+            savingsGoals,
+          ).insertOnConflictUpdate(remote.toCompanion(false));
+        }
+      }
       for (final json in rows('dividendReceipts')) {
         final remote = DividendReceipt.fromJson(json);
         final local = await (select(
@@ -427,7 +471,15 @@ extension DataTransferQueries on AppDatabase {
         remoteSales: remoteSales,
         localPurchases: localPurchases,
         remotePurchases: remotePurchases,
+        localReceipts: localReceipts,
+        remoteReceipts: remoteReceipts,
       );
+      await _recountHoldingsAfterMerge(
+        userId,
+        (localPositions, localPurchases.values, localSales.values),
+        (remotePositions, remotePurchases.values, remoteSales.values),
+      );
+      await _refreshBalances(userId);
     });
     await _applyDueLedgerEntries(userId);
     await captureNetWorth(userId);
@@ -446,6 +498,8 @@ extension DataTransferQueries on AppDatabase {
     required Map<String, PortfolioSale> remoteSales,
     required Map<String, InvestmentPurchase> localPurchases,
     required Map<String, InvestmentPurchase> remotePurchases,
+    required Map<String, DividendReceipt> localReceipts,
+    required Map<String, DividendReceipt> remoteReceipts,
   }) async {
     final mergedAccounts = await (select(
       accounts,
@@ -468,6 +522,12 @@ extension DataTransferQueries on AppDatabase {
       )..where((r) => r.userId.equals(userId))).get())
         row.id: row,
     };
+    final mergedReceipts = {
+      for (final row in await (select(
+        dividendReceipts,
+      )..where((r) => r.userId.equals(userId))).get())
+        row.id: row,
+    };
     final investmentAccounts = {
       for (final row in await (select(
         investments,
@@ -485,7 +545,7 @@ extension DataTransferQueries on AppDatabase {
         ? entry.amount
         : -entry.amount;
     double saleEffect(PortfolioSale? sale, String accountId) {
-      if (sale == null) return 0;
+      if (sale == null || sale.deletedAt != null) return 0;
       final credited =
           sale.destinationAccountId ??
           (sale.accountCredited ? sale.accountId : null);
@@ -500,6 +560,15 @@ extension DataTransferQueries on AppDatabase {
         ? 0
         : -purchase.cashAmount;
 
+    double receiptEffect(DividendReceipt? receipt, String accountId) =>
+        receipt == null ||
+            receipt.accountId != accountId ||
+            receipt.status != 'received' ||
+            receipt.ledgerEntryId.isNotEmpty ||
+            receipt.deletedAt != null
+        ? 0
+        : receipt.amount;
+
     for (final account in mergedAccounts) {
       final fromFile = balanceFromFile.contains(account.id);
       // A balance that existed on neither side has nothing to correct.
@@ -507,6 +576,7 @@ extension DataTransferQueries on AppDatabase {
       final keptEntries = fromFile ? remoteEntries : localEntries;
       final keptSales = fromFile ? remoteSales : localSales;
       final keptPurchases = fromFile ? remotePurchases : localPurchases;
+      final keptReceipts = fromFile ? remoteReceipts : localReceipts;
       var ledgerDelta = 0.0;
       for (final id in {...mergedEntries.keys, ...keptEntries.keys}) {
         ledgerDelta +=
@@ -524,6 +594,11 @@ extension DataTransferQueries on AppDatabase {
             purchaseEffect(mergedPurchases[id], account.id) -
             purchaseEffect(keptPurchases[id], account.id);
       }
+      for (final id in {...mergedReceipts.keys, ...keptReceipts.keys}) {
+        cashDelta +=
+            receiptEffect(mergedReceipts[id], account.id) -
+            receiptEffect(keptReceipts[id], account.id);
+      }
       if (ledgerDelta.abs() < 0.000001 && cashDelta.abs() < 0.000001) {
         continue;
       }
@@ -536,6 +611,67 @@ extension DataTransferQueries on AppDatabase {
         ),
       );
     }
+  }
+
+  /// Bought or sold on two devices at once, a position keeps the quantity of
+  /// one of them. Where the merge brought both together, the quantity is
+  /// counted again from the purchases and sales.
+  ///
+  /// Only positions whose quantity matched their purchases and sales on both
+  /// sides are touched; one corrected by hand stays as it is.
+  Future<void> _recountHoldingsAfterMerge(
+    String userId,
+    _Holdings local,
+    _Holdings remote,
+  ) async {
+    final merged = (
+      {
+        for (final row in await (select(
+          investments,
+        )..where((row) => row.userId.equals(userId))).get())
+          row.id: row,
+      },
+      await (select(
+        investmentPurchases,
+      )..where((row) => row.userId.equals(userId))).get(),
+      await (select(
+        portfolioSales,
+      )..where((row) => row.userId.equals(userId))).get(),
+    );
+    for (final position in merged.$1.values) {
+      if (isDeletedHolding(position)) continue;
+      if ([local, remote].any(
+        (side) =>
+            side.$1.containsKey(position.id) && !_isCounted(side, position.id),
+      )) {
+        continue;
+      }
+      final held = _countHolding(merged, position.id);
+      // Nothing to correct, or both devices sold more than there was.
+      if (held == null ||
+          held < -1e-9 ||
+          (held - position.quantity).abs() < 1e-6) {
+        continue;
+      }
+      await _recalculateInvestmentFromPurchases(position.id, userId);
+    }
+  }
+
+  bool _isCounted(_Holdings side, String id) {
+    final held = _countHolding(side, id);
+    return held != null && (held - side.$1[id]!.quantity).abs() < 1e-6;
+  }
+
+  /// Purchased minus sold pieces, or null without a recorded purchase.
+  double? _countHolding(_Holdings side, String id) {
+    final bought = side.$2.where(
+      (row) => row.investmentId == id && row.deletedAt == null,
+    );
+    if (bought.isEmpty) return null;
+    return bought.fold<double>(0, (sum, row) => sum + row.quantity) -
+        side.$3
+            .where((row) => row.investmentId == id && row.deletedAt == null)
+            .fold<double>(0, (sum, row) => sum + row.quantity);
   }
 
   Future<bool> persistUserFile(String userId) async {
@@ -693,3 +829,10 @@ extension DataTransferQueries on AppDatabase {
   bool _laterDate(DateTime? value, DateTime? than) =>
       value != null && (than == null || value.isAfter(than));
 }
+
+/// Positions by id with the purchases and sales of one device.
+typedef _Holdings = (
+  Map<String, Investment>,
+  Iterable<InvestmentPurchase>,
+  Iterable<PortfolioSale>,
+);

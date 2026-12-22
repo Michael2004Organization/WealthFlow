@@ -14,12 +14,16 @@ DateTime standingOrderDueDay(DateTime month, int dayOfMonth) {
 
 /// Due dates after [after] (exclusive) up to [through] (inclusive). The
 /// first due date is the first one on or after [start]; none after [end].
+///
+/// The month of [lastBooked] is left out: an order is due at most once a
+/// month, also when its day was moved after the booking.
 List<DateTime> standingOrderDueDates({
   required String interval,
   required int dayOfMonth,
   required DateTime start,
   DateTime? end,
   DateTime? after,
+  DateTime? lastBooked,
   required DateTime through,
 }) {
   final step = standingOrderStep(interval);
@@ -35,7 +39,10 @@ List<DateTime> standingOrderDueDates({
   final dates = <DateTime>[];
   // 1200 steps cover 100 years of monthly bookings.
   for (var guard = 0; guard < 1200 && !due.isAfter(last); guard++) {
-    if (after == null || due.isAfter(after)) dates.add(due);
+    final booked =
+        lastBooked != null &&
+        !due.isAfter(DateTime(lastBooked.year, lastBooked.month + 1, 0));
+    if (!booked && (after == null || due.isAfter(after))) dates.add(due);
     month = DateTime(month.year, month.month + step);
     due = standingOrderDueDay(month, dayOfMonth);
   }
@@ -48,6 +55,7 @@ DateTime? nextStandingOrderDueDate({
   required int dayOfMonth,
   required DateTime start,
   DateTime? end,
+  DateTime? lastBooked,
   required DateTime after,
 }) {
   final dates = standingOrderDueDates(
@@ -56,7 +64,8 @@ DateTime? nextStandingOrderDueDate({
     start: start,
     end: end,
     after: after,
-    through: DateTime(after.year + 1, after.month, after.day + 1),
+    lastBooked: lastBooked,
+    through: DateTime(after.year + 1, after.month + 1, after.day + 1),
   );
   return dates.firstOrNull;
 }

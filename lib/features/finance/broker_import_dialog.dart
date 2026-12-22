@@ -39,7 +39,17 @@ Future<void> startBrokerImport(
   }
   final bookCash = await showDialog<bool>(
     context: context,
-    builder: (_) => _BrokerImportPreview(result: result),
+    builder: (_) => _BrokerImportPreview(
+      result: result,
+      preview: (bookCash) => ref
+          .read(databaseProvider)
+          .previewBrokerTransactions(
+            userId: userId,
+            accountId: accountId,
+            transactions: result.transactions,
+            bookCash: bookCash,
+          ),
+    ),
   );
   if (bookCash == null || !context.mounted) return;
   final summary = await ref
@@ -73,6 +83,8 @@ Future<void> startBrokerImport(
                 Text(
                   '${summary.duplicates} schon vorhanden, nicht doppelt gebucht',
                 ),
+              if (summary.skipped > 0)
+                Text('${summary.skipped} Dividenden nicht gebucht'),
               if (summary.failures.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Text(
@@ -102,9 +114,12 @@ Future<void> startBrokerImport(
 }
 
 class _BrokerImportPreview extends StatefulWidget {
-  const _BrokerImportPreview({required this.result});
+  const _BrokerImportPreview({required this.result, required this.preview});
 
   final BrokerCsvResult result;
+
+  /// What the import would do, with or without booking the cash.
+  final Future<BrokerImportSummary> Function(bool bookCash) preview;
 
   @override
   State<_BrokerImportPreview> createState() => _BrokerImportPreviewState();
@@ -112,13 +127,26 @@ class _BrokerImportPreview extends StatefulWidget {
 
 class _BrokerImportPreviewState extends State<_BrokerImportPreview> {
   var _bookCash = true;
+  late Future<BrokerImportSummary> _summary = widget.preview(_bookCash);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => FutureBuilder<BrokerImportSummary>(
+    future: _summary,
+    builder: (context, snapshot) => _dialog(
+      context,
+      // While the preview is redone, the old one must not be confirmed.
+      snapshot.connectionState == ConnectionState.done ? snapshot.data : null,
+      snapshot.error,
+    ),
+  );
+
+  Widget _dialog(
+    BuildContext context,
+    BrokerImportSummary? summary,
+    Object? error,
+  ) {
     final colors = WealthColors.of(context);
-    final rows = widget.result.transactions;
-    int count(BrokerTransactionKind kind) =>
-        rows.where((row) => row.kind == kind).length;
+    final rows = summary?.rows ?? const <BrokerImportRow>[];
     return AlertDialog(
       title: const Text('Trade Republic importieren'),
       content: SizedBox(
@@ -128,9 +156,16 @@ class _BrokerImportPreviewState extends State<_BrokerImportPreview> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              '${count(BrokerTransactionKind.buy)} Käufe · '
-              '${count(BrokerTransactionKind.sell)} Verkäufe · '
-              '${count(BrokerTransactionKind.dividend)} Dividenden',
+              summary == null
+                  ? 'Datei wird geprüft …'
+                  : [
+                      '${summary.imported} neu',
+                      '${summary.duplicates} schon vorhanden',
+                      if (summary.skipped > 0)
+                        '${summary.skipped} nicht gebucht',
+                      if (summary.failures.isNotEmpty)
+                        '${summary.failures.length} fehlerhaft',
+                    ].join(' · '),
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             if (widget.result.skipped > 0)
@@ -142,7 +177,10 @@ class _BrokerImportPreviewState extends State<_BrokerImportPreview> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: _bookCash,
-              onChanged: (value) => setState(() => _bookCash = value),
+              onChanged: (value) => setState(() {
+                _bookCash = value;
+                _summary = widget.preview(value);
+              }),
               title: const Text('Geld im Depotkonto mitbuchen'),
               subtitle: const Text(
                 'Käufe verringern, Dividenden erhöhen den Kontostand. '
@@ -151,38 +189,19 @@ class _BrokerImportPreviewState extends State<_BrokerImportPreview> {
             ),
             const Divider(),
             Expanded(
-              child: ListView.builder(
-                itemCount: rows.length,
-                itemBuilder: (context, index) {
-                  final row = rows[index];
-                  final label = switch (row.kind) {
-                    BrokerTransactionKind.buy => 'Kauf',
-                    BrokerTransactionKind.sell => 'Verkauf',
-                    BrokerTransactionKind.dividend => 'Dividende',
-                  };
-                  return ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      row.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+              child: summary == null
+                  ? Center(
+                      child: error == null
+                          ? const CircularProgressIndicator()
+                          : const Text(
+                              'Die Datei konnte nicht geprüft werden.',
+                            ),
+                    )
+                  : ListView.builder(
+                      itemCount: rows.length,
+                      itemBuilder: (context, index) =>
+                          _PreviewRow(row: rows[index]),
                     ),
-                    subtitle: Text(
-                      '$label · ${shortDate(row.date)}'
-                      '${row.kind == BrokerTransactionKind.dividend ? '' : ' · ${quantityText(row.shares)} Stück'}',
-                    ),
-                    trailing: Text(
-                      money(
-                        row.kind == BrokerTransactionKind.dividend
-                            ? row.netAmount
-                            : row.amount,
-                      ),
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                  );
-                },
-              ),
             ),
             Text(
               'Positionen werden über die ISIN zugeordnet, fehlende neu '
@@ -198,10 +217,58 @@ class _BrokerImportPreviewState extends State<_BrokerImportPreview> {
           child: const Text('Abbrechen'),
         ),
         FilledButton(
-          onPressed: () => Navigator.pop(context, _bookCash),
-          child: Text('${rows.length} übernehmen'),
+          onPressed: summary == null || summary.imported == 0
+              ? null
+              : () => Navigator.pop(context, _bookCash),
+          child: Text('${summary?.imported ?? 0} übernehmen'),
         ),
       ],
+    );
+  }
+}
+
+class _PreviewRow extends StatelessWidget {
+  const _PreviewRow({required this.row});
+
+  final BrokerImportRow row;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = WealthColors.of(context);
+    final item = row.transaction;
+    final dividend = item.kind == BrokerTransactionKind.dividend;
+    final label = switch (item.kind) {
+      BrokerTransactionKind.buy => 'Kauf',
+      BrokerTransactionKind.sell => 'Verkauf',
+      BrokerTransactionKind.dividend => 'Dividende',
+    };
+    final (status, color) = switch (row.status) {
+      BrokerRowStatus.imported => ('neu', colors.income),
+      BrokerRowStatus.duplicate => ('schon vorhanden', colors.muted),
+      BrokerRowStatus.skipped => ('wird nicht gebucht', colors.muted),
+      BrokerRowStatus.failed => (row.message, colors.expense),
+    };
+    return ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      title: Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text.rich(
+        TextSpan(
+          text:
+              '$label · ${shortDate(item.date)}'
+              '${dividend ? '' : ' · ${quantityText(item.shares)} Stück'}\n',
+          children: [
+            TextSpan(
+              text: status,
+              style: TextStyle(color: color, fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+      ),
+      trailing: Text(
+        money(dividend ? item.netAmount : item.amount),
+        style: const TextStyle(fontWeight: FontWeight.w600),
+      ),
     );
   }
 }

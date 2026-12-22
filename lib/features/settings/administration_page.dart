@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -14,6 +16,7 @@ import 'package:wealthflow_core/finance/portfolio_master_data.dart';
 
 import '../../core/providers.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/save_feedback.dart';
 part 'administration_stock_editor.dart';
 part 'administration_error_logs.dart';
 part 'administration_tax.dart';
@@ -108,13 +111,19 @@ class _UsersAdmin extends ConsumerWidget {
                         ? null
                         : (role) {
                             if (role != null) {
-                              ref
-                                  .read(databaseProvider)
-                                  .updateUserRole(
-                                    actorUserId: currentId!,
-                                    userId: user.id,
-                                    role: role,
-                                  );
+                              unawaited(
+                                saveWithFeedback(
+                                  context,
+                                  () => ref
+                                      .read(databaseProvider)
+                                      .updateUserRole(
+                                        actorUserId: currentId!,
+                                        userId: user.id,
+                                        role: role,
+                                      ),
+                                  source: 'Rolle ändern',
+                                ),
+                              );
                             }
                           },
                   ),
@@ -273,13 +282,18 @@ class _StocksAdminState extends ConsumerState<_StocksAdmin> {
                                         final userId = ref.read(
                                           currentUserIdProvider,
                                         );
-                                        if (userId != null) {
-                                          await ref
-                                              .read(databaseProvider)
-                                              .deleteStockMaster(
-                                                userId,
-                                                stock.id,
-                                              );
+                                        if (userId != null && context.mounted) {
+                                          await saveWithFeedback(
+                                            context,
+                                            () => ref
+                                                .read(databaseProvider)
+                                                .deleteStockMaster(
+                                                  userId,
+                                                  stock.id,
+                                                ),
+                                            failure: 'Löschen fehlgeschlagen',
+                                            source: 'Stammdaten löschen',
+                                          );
                                         }
                                       }
                                     },

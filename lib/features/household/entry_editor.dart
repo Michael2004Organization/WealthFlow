@@ -40,6 +40,7 @@ Future<void> showEntryEditor(
   DateTime? initialDate,
   String? defaultAccountId,
   bool editSeries = false,
+  DateTime? seriesFrom,
 }) async {
   final vehicles = ref.read(vehiclesProvider).valueOrNull ?? const <Vehicle>[];
   final accounts = ref.read(accountsProvider).valueOrNull ?? const <Account>[];
@@ -47,8 +48,13 @@ Future<void> showEntryEditor(
       ref.read(masterDataProvider).valueOrNull ?? const <MasterDataData>[];
   final ledgerEntries =
       ref.read(ledgerEntriesProvider).valueOrNull ?? const <LedgerEntry>[];
-  Future<void> persist(_EntrySubmission result) =>
-      _persistSubmission(ref, result, entry: entry, editSeries: editSeries);
+  Future<void> persist(_EntrySubmission result) => _persistSubmission(
+    ref,
+    result,
+    entry: entry,
+    editSeries: editSeries,
+    seriesFrom: seriesFrom,
+  );
   final phone = MediaQuery.sizeOf(context).width < 600;
   Widget editor(BuildContext _) => _EntryEditor(
     entry: entry,
@@ -59,6 +65,7 @@ Future<void> showEntryEditor(
     masterData: masterData,
     ledgerEntries: ledgerEntries,
     editSeries: editSeries,
+    seriesFrom: seriesFrom,
     fullscreen: phone,
     onSaveAndNext: entry == null ? persist : null,
   );
@@ -86,6 +93,7 @@ Future<void> _persistSubmission(
   _EntrySubmission result, {
   required LedgerEntry? entry,
   required bool editSeries,
+  DateTime? seriesFrom,
 }) async {
   final database = ref.read(databaseProvider);
   final userId = ref.read(currentUserIdProvider);
@@ -95,6 +103,7 @@ Future<void> _persistSubmission(
       userId,
       result.entries.first,
       edited: entry,
+      from: seriesFrom,
     );
   } else if (entry != null && result.entries.length == 1) {
     await database.saveLedgerEntryWithCounterpart(result.entries.first);
@@ -169,6 +178,7 @@ class _EntryEditor extends StatefulWidget {
     required this.fullscreen,
     this.entry,
     this.initialDate,
+    this.seriesFrom,
     this.onSaveAndNext,
   });
 
@@ -180,6 +190,9 @@ class _EntryEditor extends StatefulWidget {
   final List<MasterDataData> masterData;
   final List<LedgerEntry> ledgerEntries;
   final bool editSeries;
+
+  /// Set when only the part of the series from this day on is edited.
+  final DateTime? seriesFrom;
   final bool fullscreen;
 
   /// Saves without closing the editor; only offered for new entries.
@@ -261,7 +274,9 @@ class _EntryEditorState extends State<_EntryEditor> {
   String get _title => _isNew
       ? 'Buchung erfassen'
       : widget.editSeries
-      ? 'Ganze Serie bearbeiten'
+      ? (widget.seriesFrom == null
+            ? 'Ganze Serie bearbeiten'
+            : 'Serie ab ${DateFormat('dd.MM.yyyy').format(widget.seriesFrom!)} bearbeiten')
       : 'Buchung bearbeiten';
 
   String get _accountLine {
@@ -557,7 +572,7 @@ class _EntryEditorState extends State<_EntryEditor> {
         errorStyle: const TextStyle(height: 1.2),
         contentPadding: const EdgeInsets.symmetric(vertical: 8),
       ),
-      validator: (value) => (parseAmount(value) ?? 0) <= 0
+      validator: (value) => (parseMoney(value) ?? 0) <= 0
           ? 'Bitte einen positiven Betrag eingeben.'
           : null,
     );
@@ -874,7 +889,7 @@ class _EntryEditorState extends State<_EntryEditor> {
     ).read(currentUserIdProvider);
     if (userId == null) return null;
     final now = DateTime.now().toUtc();
-    final amount = parseAmount(_amount.text) ?? 0;
+    final amount = parseMoney(_amount.text) ?? 0;
     final category = _category.text.trim().isEmpty
         ? 'Sonstiges'
         : _category.text.trim();
@@ -977,7 +992,7 @@ class _EntryEditorState extends State<_EntryEditor> {
         ? submission.merchant
         : submission.category;
     final amount = money(
-      parseAmount(_amount.text) ?? 0,
+      parseMoney(_amount.text) ?? 0,
       currency: _selectedAccount?.currency ?? 'EUR',
     );
     setState(() {

@@ -8,6 +8,7 @@ import 'package:wealthflow_core/database/app_database.dart';
 import '../../app/app_theme.dart';
 import '../../core/providers.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/save_feedback.dart';
 
 class RemindersPage extends ConsumerWidget {
   const RemindersPage({super.key});
@@ -118,10 +119,18 @@ class _ReminderTile extends ConsumerWidget {
                 )) {
               return;
             }
-            await ref.read(notificationServiceProvider).cancel(reminder.id);
-            await ref
-                .read(databaseProvider)
-                .deleteReminder(reminder.id, userId);
+            if (!context.mounted) return;
+            await saveWithFeedback(
+              context,
+              () async {
+                await ref.read(notificationServiceProvider).cancel(reminder.id);
+                await ref
+                    .read(databaseProvider)
+                    .deleteReminder(reminder.id, userId);
+              },
+              failure: 'Löschen fehlgeschlagen',
+              source: 'Erinnerung löschen',
+            );
           },
           itemBuilder: (_) => const [
             PopupMenuItem(value: 'edit', child: Text('Bearbeiten')),
