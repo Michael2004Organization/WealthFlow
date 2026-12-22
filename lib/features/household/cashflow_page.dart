@@ -1,6 +1,7 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:wealthflow_core/database/app_database.dart';
 import 'package:wealthflow_core/finance/account_balance_math.dart';
 import 'package:wealthflow_core/finance/cashflow_forecast.dart';
@@ -160,6 +161,8 @@ class _CashflowPageState extends ConsumerState<CashflowPage> {
               const PageHeader(title: 'Cashflow-Vorschau'),
               Expanded(
                 child: ListView(
+                  // Room for the floating label of the first field.
+                  padding: const EdgeInsets.only(top: 8),
                   children: [
                     if (all.length > 1) ...[
                       DropdownButtonFormField<String>(
@@ -245,6 +248,9 @@ class _CashflowPageState extends ConsumerState<CashflowPage> {
   }
 }
 
+/// With the year, since the forecast reaches into the next one.
+String _date(DateTime date) => DateFormat('dd.MM.yyyy').format(date);
+
 class _Outlook extends StatelessWidget {
   const _Outlook({required this.forecast});
 
@@ -269,7 +275,7 @@ class _Outlook extends StatelessWidget {
                   ? 'Voraussichtlich kein Minus'
                   : negative.date == forecast.days.first.date
                   ? 'Das Konto ist schon im Minus'
-                  : 'Voraussichtlich im Minus ab ${shortDate(negative.date)}',
+                  : 'Voraussichtlich im Minus ab ${_date(negative.date)}',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w700,
                 color: negative == null ? null : colors.expense,
@@ -278,7 +284,7 @@ class _Outlook extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               'Tiefster Stand ${money(lowest.balance)} am '
-              '${shortDate(lowest.date)}',
+              '${_date(lowest.date)}',
               style: TextStyle(color: colors.muted),
             ),
             const SizedBox(height: 16),
@@ -335,12 +341,14 @@ class _Outlook extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Heute ${money(forecast.days.first.balance)}',
-                  style: TextStyle(fontSize: 12, color: colors.muted),
+                Flexible(
+                  child: Text(
+                    'Heute ${money(forecast.days.first.balance)}',
+                    style: TextStyle(fontSize: 12, color: colors.muted),
+                  ),
                 ),
                 Text(
-                  shortDate(forecast.days.last.date),
+                  _date(forecast.days.last.date),
                   style: TextStyle(fontSize: 12, color: colors.muted),
                 ),
               ],
