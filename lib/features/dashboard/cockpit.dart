@@ -664,7 +664,6 @@ class _CashflowTile extends ConsumerWidget {
                                 'Einnahmen: ${money(month.income)}\n'
                                 'Ausgaben: ${money(month.expenses)}\n'
                                 'Saldo: ${money(month.income - month.expenses)}',
-                            triggerMode: TooltipTriggerMode.tap,
                             waitDuration: const Duration(milliseconds: 200),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(

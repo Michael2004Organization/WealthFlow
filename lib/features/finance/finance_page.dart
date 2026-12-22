@@ -65,7 +65,7 @@ class _FinancePageState extends ConsumerState<FinancePage>
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
                     color: colors.neutralSoft,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusControl),
                   ),
                   child: TabBar(
                     controller: _controller,
@@ -73,14 +73,10 @@ class _FinancePageState extends ConsumerState<FinancePage>
                     indicatorSize: TabBarIndicatorSize.tab,
                     indicator: BoxDecoration(
                       color: Theme.of(context).colorScheme.surface,
-                      borderRadius: BorderRadius.circular(9),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x1f121a1f),
-                          blurRadius: 2,
-                          offset: Offset(0, 1),
-                        ),
-                      ],
+                      borderRadius: BorderRadius.circular(
+                        AppTheme.radiusControl - 4,
+                      ),
+                      border: Border.all(color: colors.border),
                     ),
                     labelColor: Theme.of(context).colorScheme.onSurface,
                     unselectedLabelColor: colors.neutral,

@@ -110,14 +110,12 @@ class _MonthlyChartState extends State<_MonthlyChart> {
                         barTouchData: BarTouchData(
                           enabled: true,
                           touchTooltipData: BarTouchTooltipData(
+                            getTooltipColor: (_) => chartTooltipColor(context),
                             getTooltipItem:
                                 (group, groupIndex, rod, rodIndex) =>
                                     BarTooltipItem(
                                       money(rod.toY),
-                                      const TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w700,
-                                      ),
+                                      chartTooltipStyle(context),
                                     ),
                           ),
                         ),

@@ -490,3 +490,14 @@ abstract final class AppTheme {
     );
   }
 }
+
+/// Background of chart tooltips: the inverse surface stands out on cards in
+/// both light and dark mode.
+Color chartTooltipColor(BuildContext context) =>
+    Theme.of(context).colorScheme.inverseSurface;
+
+/// Text style for chart tooltips, matching [chartTooltipColor].
+TextStyle chartTooltipStyle(BuildContext context) => TextStyle(
+  color: Theme.of(context).colorScheme.onInverseSurface,
+  fontWeight: FontWeight.w700,
+);

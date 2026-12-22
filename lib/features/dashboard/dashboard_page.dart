@@ -51,7 +51,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
   String _sortMode = 'default';
   List<String> _customOrder = [..._defaultCardOrder];
   String? _loadedForUser;
-  bool _showLightDesignHint = false;
 
   @override
   Widget build(BuildContext context) {
@@ -323,13 +322,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                   ],
                 ),
               ),
-              if (_showLightDesignHint) ...[
-                _LightDesignHint(
-                  onTry: () => _answerLightDesignHint(tryIt: true),
-                  onDismiss: () => _answerLightDesignHint(tryIt: false),
-                ),
-                const SizedBox(height: 16),
-              ],
               Cockpit(data: cockpit),
               const SizedBox(height: 16),
               // Below the main figures: answering it is a task, not the first
@@ -750,13 +742,8 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     final storedOrder = preferences.getStringList(
       'dashboard.cardOrder.$userId',
     );
-    final themeMode =
-        (await ref.read(databaseProvider).preferencesFor(userId)).themeMode;
     if (!mounted || _loadedForUser != userId) return;
     setState(() {
-      _showLightDesignHint =
-          themeMode == 'dark' &&
-          !(preferences.getBool('dashboard.lightDesignHint.$userId') ?? false);
       _sortMode =
           preferences.getString('dashboard.sortMode.$userId') ?? 'default';
       if (storedOrder != null) {
@@ -766,15 +753,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         ];
       }
     });
-  }
-
-  Future<void> _answerLightDesignHint({required bool tryIt}) async {
-    final userId = ref.read(currentUserIdProvider);
-    if (userId == null) return;
-    setState(() => _showLightDesignHint = false);
-    final preferences = await SharedPreferences.getInstance();
-    await preferences.setBool('dashboard.lightDesignHint.$userId', true);
-    if (tryIt) await ref.read(databaseProvider).setThemeMode(userId, 'light');
   }
 
   Future<void> _persistCardLayout() async {

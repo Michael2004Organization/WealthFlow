@@ -183,14 +183,12 @@ class _WithdrawalCalculatorState extends State<_WithdrawalCalculator> {
                 ),
                 lineTouchData: LineTouchData(
                   touchTooltipData: LineTouchTooltipData(
+                    getTooltipColor: (_) => chartTooltipColor(context),
                     getTooltipItems: (spots) => spots
                         .map(
                           (spot) => LineTooltipItem(
                             '${germanNumber(spot.x, 1)} Jahre\n${money(spot.y)}',
-                            const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
-                            ),
+                            chartTooltipStyle(context),
                           ),
                         )
                         .toList(),

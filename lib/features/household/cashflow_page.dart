@@ -308,6 +308,7 @@ class _Outlook extends StatelessWidget {
                   ),
                   lineTouchData: LineTouchData(
                     touchTooltipData: LineTouchTooltipData(
+                      getTooltipColor: (_) => chartTooltipColor(context),
                       fitInsideHorizontally: true,
                       fitInsideVertically: true,
                       getTooltipItems: (spots) => [
@@ -315,10 +316,7 @@ class _Outlook extends StatelessWidget {
                           LineTooltipItem(
                             '${shortDate(forecast.days[spot.x.round()].date)}\n'
                             '${money(spot.y)}',
-                            const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
-                            ),
+                            chartTooltipStyle(context),
                           ),
                       ],
                     ),

@@ -303,15 +303,13 @@ class _FreedomCalculatorState extends ConsumerState<_FreedomCalculator> {
                 ),
                 lineTouchData: LineTouchData(
                   touchTooltipData: LineTouchTooltipData(
+                    getTooltipColor: (_) => chartTooltipColor(context),
                     getTooltipItems: (spots) => spots
                         .map(
                           (spot) => LineTooltipItem(
                             (spot.barIndex == 0 ? 'Vermögen: ' : 'Ziel: ') +
                                 money(spot.y),
-                            const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
-                            ),
+                            chartTooltipStyle(context),
                           ),
                         )
                         .toList(),

@@ -952,6 +952,7 @@ class _CashflowChartState extends State<_CashflowChart> {
                       barTouchData: BarTouchData(
                         enabled: true,
                         touchTooltipData: BarTouchTooltipData(
+                          getTooltipColor: (_) => chartTooltipColor(context),
                           getTooltipItem: (group, groupIndex, rod, rodIndex) {
                             final date = periods[group.x];
                             final label = rodIndex == 0
@@ -960,10 +961,7 @@ class _CashflowChartState extends State<_CashflowChart> {
                             return BarTooltipItem(
                               '${monthNames[date.month - 1]} ${date.year}\n'
                               '$label: ${money(rod.toY)}',
-                              const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                              ),
+                              chartTooltipStyle(context),
                             );
                           },
                         ),

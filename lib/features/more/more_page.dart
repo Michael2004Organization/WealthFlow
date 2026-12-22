@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../app/app_theme.dart';
+import '../../app/app_version.dart';
 import '../../core/providers.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../household/budgets_page.dart';
@@ -319,6 +321,14 @@ class _MorePageState extends ConsumerState<MorePage> {
                     ],
                   );
                 },
+              ),
+              const SizedBox(height: 24),
+              Text(
+                'WealthFlow $appVersion',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: WealthColors.of(context).muted,
+                ),
               ),
             ],
           ),

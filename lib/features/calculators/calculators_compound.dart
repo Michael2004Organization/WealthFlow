@@ -271,6 +271,7 @@ class _CompoundCalculatorState extends ConsumerState<_CompoundCalculator> {
                 ),
                 lineTouchData: LineTouchData(
                   touchTooltipData: LineTouchTooltipData(
+                    getTooltipColor: (_) => chartTooltipColor(context),
                     getTooltipItems: (spots) => spots
                         .map(
                           (spot) => LineTooltipItem(
@@ -278,10 +279,7 @@ class _CompoundCalculatorState extends ConsumerState<_CompoundCalculator> {
                                     ? 'Vermögen: '
                                     : 'Einzahlungen: ') +
                                 money(spot.y),
-                            const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
-                            ),
+                            chartTooltipStyle(context),
                           ),
                         )
                         .toList(),
