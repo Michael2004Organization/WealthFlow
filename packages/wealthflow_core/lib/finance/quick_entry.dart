@@ -103,7 +103,12 @@ QuickEntry? parseQuickEntry(
     }
     if (lower == 'heute') continue;
     if (lower == 'gestern' || lower == 'vorgestern') {
-      date = date.subtract(Duration(days: lower == 'gestern' ? 1 : 2));
+      // Calendar days: 24 hours miss the day after the clocks change.
+      date = DateTime(
+        date.year,
+        date.month,
+        date.day - (lower == 'gestern' ? 1 : 2),
+      );
       continue;
     }
     if (payment == null) {

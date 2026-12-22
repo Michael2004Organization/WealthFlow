@@ -614,9 +614,12 @@ class _DayHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = WealthColors.of(context);
     final today = DateTime.now();
-    final difference = day
-        .difference(DateTime(today.year, today.month, today.day))
-        .inDays;
+    // In UTC every day has 24 hours, also when the clocks change.
+    final difference = DateTime.utc(
+      day.year,
+      day.month,
+      day.day,
+    ).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
     final date = shortDate(day);
     final label = switch (difference) {
       0 => 'Heute, $date',

@@ -450,7 +450,7 @@ class _BudgetEditorState extends State<_BudgetEditor> {
         id: widget.budget?.id ?? const Uuid().v4(),
         userId: widget.userId,
         category: _category.text.trim(),
-        monthlyLimit: parseAmount(_limit.text) ?? 0,
+        monthlyLimit: parseMoney(_limit.text) ?? 0,
         carryOver: _carryOver,
         startMonth: DateTime(now.year, now.month),
       ),
@@ -517,7 +517,7 @@ class _BudgetEditorState extends State<_BudgetEditor> {
                         ? 'Bisher im Schnitt ${money(average)} pro Monat'
                         : null,
                   ),
-                  validator: (value) => (parseAmount(value) ?? 0) <= 0
+                  validator: (value) => (parseMoney(value) ?? 0) <= 0
                       ? 'Bitte einen positiven Betrag eingeben.'
                       : null,
                 ),

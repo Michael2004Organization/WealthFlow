@@ -16,6 +16,7 @@ import 'package:wealthflow_core/finance/sale_tax.dart';
 import '../../app/app_theme.dart';
 import '../../core/providers.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/save_feedback.dart';
 import 'dividend_prompt.dart';
 import 'dividend_tax_breakdown.dart';
 import 'investments_page.dart';

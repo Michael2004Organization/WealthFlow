@@ -357,13 +357,20 @@ class _AccountCard extends ConsumerWidget {
                               account,
                               ref.read(ledgerEntriesProvider).valueOrNull ??
                                   const <LedgerEntry>[],
+                              ref.read(standingOrdersProvider).valueOrNull ??
+                                  const <StandingOrder>[],
                             ),
                           )) {
                         final userId = ref.read(currentUserIdProvider);
-                        if (userId != null) {
-                          await ref
-                              .read(databaseProvider)
-                              .deleteAccount(account.id, userId);
+                        if (userId != null && context.mounted) {
+                          await saveWithFeedback(
+                            context,
+                            () => ref
+                                .read(databaseProvider)
+                                .deleteAccount(account.id, userId),
+                            failure: 'Löschen fehlgeschlagen',
+                            source: 'Konto löschen',
+                          );
                         }
                       }
                     },
@@ -648,10 +655,15 @@ Future<void> _showBalanceHistory(
                     );
                     if (!confirmed) return;
                     final userId = dialogRef.read(currentUserIdProvider);
-                    if (userId != null) {
-                      await dialogRef
-                          .read(databaseProvider)
-                          .deleteAccountBalanceHistory(row.id, userId);
+                    if (userId != null && context.mounted) {
+                      await saveWithFeedback(
+                        context,
+                        () => dialogRef
+                            .read(databaseProvider)
+                            .deleteAccountBalanceHistory(row.id, userId),
+                        failure: 'Löschen fehlgeschlagen',
+                        source: 'Kontostand löschen',
+                      );
                     }
                   },
                   icon: const Icon(Icons.delete_outline_rounded),
@@ -778,7 +790,7 @@ Future<void> _addBalanceHistoryPoint(
   disposeAfterClose(available);
 }
 
-double? _parseAccountNumber(String? value) => parseAmount(value);
+double? _parseAccountNumber(String? value) => parseMoney(value);
 
 Future<void> showAccountEditor(
   BuildContext context,
@@ -1003,7 +1015,7 @@ class _AccountEditorState extends State<_AccountEditor> {
     );
   }
 
-  double? _parse(String? value) => parseAmount(value);
+  double? _parse(String? value) => parseMoney(value);
 
   Future<void> _pickValidFrom() async {
     final selected = await showDatePicker(
@@ -1044,9 +1056,28 @@ class _AccountEditorState extends State<_AccountEditor> {
   }
 }
 
-String _deleteAccountMessage(Account account, List<LedgerEntry> entries) {
+String _deleteAccountMessage(
+  Account account,
+  List<LedgerEntry> entries,
+  List<StandingOrder> orders,
+) {
   final count = entries.where((entry) => entry.accountId == account.id).length;
-  final base = '${account.label} wird aus allen Übersichten entfernt.';
+  final today = DateUtils.dateOnly(DateTime.now());
+  final running = orders
+      .where(
+        (order) =>
+            (order.accountId == account.id ||
+                order.targetAccountId == account.id) &&
+            (order.endDate == null || order.endDate!.isAfter(today)),
+      )
+      .length;
+  final base =
+      '${account.label} wird aus allen Übersichten entfernt.'
+      '${running == 0
+          ? ''
+          : running == 1
+          ? ' Ein laufender Dauerauftrag auf diesem Konto wird beendet.'
+          : ' $running laufende Daueraufträge auf diesem Konto werden beendet.'}';
   if (count == 0) return base;
   return '$base ${count == 1 ? 'Eine Buchung bleibt' : '$count Buchungen bleiben'} '
       'im Haushaltsbuch erhalten, wird aber keinem Konto mehr zugerechnet.';

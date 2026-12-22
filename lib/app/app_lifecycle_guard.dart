@@ -9,7 +9,8 @@ import '../core/widgets/common_widgets.dart';
 import 'app_lock_screen.dart';
 
 /// Reacts to the app leaving and returning to the foreground while a user is
-/// signed in.
+/// signed in. Belongs around the app's navigator, so the lock covers every
+/// page and dialog.
 class AppLifecycleGuard extends ConsumerStatefulWidget {
   const AppLifecycleGuard({required this.child, super.key});
 
@@ -107,28 +108,47 @@ class _AppLifecycleGuardState extends ConsumerState<AppLifecycleGuard> {
     ref.listen(serverSyncProvider, (_, _) {});
     // Loaded early so the chosen lock time is known when the app hides.
     ref.listen(lockDelayProvider, (_, _) {});
-    final currency =
-        ref.watch(preferencesProvider).valueOrNull?.currency.toUpperCase() ??
-        'EUR';
-    moneyCurrency = currency;
-    // Amounts are formatted with the standard currency; rebuild everything
-    // below when it changes.
-    final content = KeyedSubtree(key: ValueKey(currency), child: widget.child);
     // The app stays mounted underneath, so locking keeps its state.
     return Stack(
       fit: StackFit.expand,
       children: [
         ExcludeSemantics(
           excluding: _locked,
-          child: Offstage(offstage: _locked, child: content),
+          child: ExcludeFocus(
+            excluding: _locked,
+            child: Offstage(offstage: _locked, child: widget.child),
+          ),
         ),
         if (_locked)
           Positioned.fill(
-            child: AppLockScreen(
-              onUnlocked: () => setState(() => _locked = false),
+            // The guard sits above the app's navigator; the PIN field needs
+            // an overlay of its own.
+            child: Overlay.wrap(
+              child: AppLockScreen(
+                onUnlocked: () => setState(() => _locked = false),
+              ),
             ),
           ),
       ],
     );
+  }
+}
+
+/// Sets the currency amounts are shown in and rebuilds [child] when it
+/// changes.
+class CurrencyScope extends ConsumerWidget {
+  const CurrencyScope({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final currency =
+        ref.watch(preferencesProvider).valueOrNull?.currency.toUpperCase() ??
+        'EUR';
+    moneyCurrency = currency;
+    // Amounts are formatted with the standard currency; rebuild everything
+    // below when it changes.
+    return KeyedSubtree(key: ValueKey(currency), child: child);
   }
 }

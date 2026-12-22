@@ -37,6 +37,7 @@ DateTime? nextStandingOrderBooking(StandingOrder order, {DateTime? today}) {
     start: order.startDate,
     end: order.endDate,
     after: last != null && last.isAfter(day) ? last : day,
+    lastBooked: last,
   );
 }
 
@@ -58,6 +59,7 @@ List<({StandingOrder order, DateTime date})> plannedStandingOrderBookings(
         after: order.lastDueDate != null && order.lastDueDate!.isAfter(day)
             ? order.lastDueDate
             : day,
+        lastBooked: order.lastDueDate,
         through: through,
       ))
         (order: order, date: date),
@@ -464,7 +466,7 @@ class _StandingOrderEditorState extends State<_StandingOrderEditor> {
         accountId: _accountId,
         targetAccountId: Value(_linked ? _targetAccountId : ''),
         kind: Value(_kind),
-        amount: parseAmount(_amount.text) ?? 0,
+        amount: parseMoney(_amount.text) ?? 0,
         category: Value(
           _category.text.trim().isEmpty
               ? (_kind == 'income' ? 'Gehalt' : 'Sonstiges')
@@ -523,7 +525,7 @@ class _StandingOrderEditorState extends State<_StandingOrderEditor> {
                     labelText: 'Betrag *',
                     prefixIcon: Icon(Icons.euro_rounded),
                   ),
-                  validator: (value) => (parseAmount(value) ?? 0) <= 0
+                  validator: (value) => (parseMoney(value) ?? 0) <= 0
                       ? 'Bitte einen positiven Betrag eingeben.'
                       : null,
                 ),

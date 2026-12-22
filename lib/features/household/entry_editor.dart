@@ -557,7 +557,7 @@ class _EntryEditorState extends State<_EntryEditor> {
         errorStyle: const TextStyle(height: 1.2),
         contentPadding: const EdgeInsets.symmetric(vertical: 8),
       ),
-      validator: (value) => (parseAmount(value) ?? 0) <= 0
+      validator: (value) => (parseMoney(value) ?? 0) <= 0
           ? 'Bitte einen positiven Betrag eingeben.'
           : null,
     );
@@ -874,7 +874,7 @@ class _EntryEditorState extends State<_EntryEditor> {
     ).read(currentUserIdProvider);
     if (userId == null) return null;
     final now = DateTime.now().toUtc();
-    final amount = parseAmount(_amount.text) ?? 0;
+    final amount = parseMoney(_amount.text) ?? 0;
     final category = _category.text.trim().isEmpty
         ? 'Sonstiges'
         : _category.text.trim();
@@ -977,7 +977,7 @@ class _EntryEditorState extends State<_EntryEditor> {
         ? submission.merchant
         : submission.category;
     final amount = money(
-      parseAmount(_amount.text) ?? 0,
+      parseMoney(_amount.text) ?? 0,
       currency: _selectedAccount?.currency ?? 'EUR',
     );
     setState(() {

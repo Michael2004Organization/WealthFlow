@@ -345,14 +345,34 @@ extension AccountQueries on AppDatabase {
         'oder löschen.',
       );
     }
-    await (update(
-      accounts,
-    )..where((row) => row.id.equals(id) & row.userId.equals(userId))).write(
-      AccountsCompanion(
-        deletedAt: Value(DateTime.now().toUtc()),
-        updatedAt: Value(DateTime.now().toUtc()),
-      ),
-    );
+    final now = DateTime.now();
+    await transaction(() async {
+      // Orders on this account can no longer be booked.
+      await (update(standingOrders)..where(
+            (row) =>
+                row.userId.equals(userId) &
+                row.deletedAt.isNull() &
+                (row.accountId.equals(id) | row.targetAccountId.equals(id)) &
+                (row.endDate.isNull() |
+                    row.endDate.isBiggerThanValue(
+                      DateTime(now.year, now.month, now.day),
+                    )),
+          ))
+          .write(
+            StandingOrdersCompanion(
+              endDate: Value(DateTime(now.year, now.month, now.day)),
+              updatedAt: Value(now.toUtc()),
+            ),
+          );
+      await (update(
+        accounts,
+      )..where((row) => row.id.equals(id) & row.userId.equals(userId))).write(
+        AccountsCompanion(
+          deletedAt: Value(now.toUtc()),
+          updatedAt: Value(now.toUtc()),
+        ),
+      );
+    });
     await captureNetWorth(userId);
   }
 }

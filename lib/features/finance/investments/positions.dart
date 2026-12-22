@@ -123,10 +123,15 @@ class _InvestmentTile extends ConsumerWidget {
                     message: '${item.name} wird aus deinem Portfolio entfernt.',
                   )) {
                 final userId = ref.read(currentUserIdProvider);
-                if (userId != null) {
-                  await ref
-                      .read(databaseProvider)
-                      .deleteInvestment(item.id, userId);
+                if (userId != null && context.mounted) {
+                  await saveWithFeedback(
+                    context,
+                    () => ref
+                        .read(databaseProvider)
+                        .deleteInvestment(item.id, userId),
+                    failure: 'Löschen fehlgeschlagen',
+                    source: 'Position löschen',
+                  );
                 }
               }
             },
@@ -327,15 +332,21 @@ Future<void> _showInvestmentDetails(
                                       final userId = ref.read(
                                         currentUserIdProvider,
                                       );
-                                      if (userId != null) {
-                                        await ref
+                                      if (userId == null || !context.mounted) {
+                                        return;
+                                      }
+                                      final deleted = await saveWithFeedback(
+                                        context,
+                                        () => ref
                                             .read(databaseProvider)
                                             .deleteInvestmentPurchase(
                                               purchase.id,
                                               userId,
-                                            );
-                                      }
-                                      if (context.mounted) {
+                                            ),
+                                        failure: 'Löschen fehlgeschlagen',
+                                        source: 'Kauf löschen',
+                                      );
+                                      if (deleted && context.mounted) {
                                         Navigator.pop(context);
                                       }
                                     }
