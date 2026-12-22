@@ -692,7 +692,14 @@ class _EntryEditorState extends State<_EntryEditor> {
               ),
           ],
           selected: {_kind},
-          onSelectionChanged: (value) => setState(() => _kind = value.first),
+          onSelectionChanged: (value) {
+            setState(() => _kind = value.first);
+            // Straight on to the amount after switching the direction.
+            _amountFocus.requestFocus();
+            _amount.selection = TextSelection.collapsed(
+              offset: _amount.text.length,
+            );
+          },
         );
       },
     );
@@ -725,15 +732,25 @@ class _EntryEditorState extends State<_EntryEditor> {
     ]),
     const SizedBox(height: 12),
     SearchableDropdownButtonFormField<int>(
-      key: ValueKey('budget-$_budgetOffset'),
+      key: ValueKey('budget-$_budgetOffset-${_date.year}-${_date.month}'),
       initialValue: _budgetOffset,
       isExpanded: true,
       decoration: const InputDecoration(
-        labelText: 'Wirtschaftlicher Buchungsmonat',
+        labelText: 'Zählt für Monat',
+        helperText:
+            'Für Budgets und Monatsauswertung, z. B. Gehalt vom 28. für '
+            'den Folgemonat',
+        helperMaxLines: 2,
       ),
-      items: const [
-        DropdownMenuItem(value: 0, child: Text('Monat des Datums')),
-        DropdownMenuItem(value: 1, child: Text('Nächster Monat')),
+      items: [
+        DropdownMenuItem(
+          value: 0,
+          child: Text('${_monthLabel(_date)} (Monat des Datums)'),
+        ),
+        DropdownMenuItem(
+          value: 1,
+          child: Text(_monthLabel(DateTime(_date.year, _date.month + 1))),
+        ),
       ],
       onChanged: (value) => setState(() => _budgetOffset = value ?? 0),
     ),
@@ -1143,18 +1160,26 @@ class _EditableSuggestionField extends StatelessWidget {
                   ..selection = TextSelection.collapsed(offset: value.length);
                 onChanged?.call(value);
               },
-              itemBuilder: (context) => suggestions
-                  .map(
-                    (value) =>
-                        PopupMenuItem<String>(value: value, child: Text(value)),
-                  )
-                  .toList(),
+              itemBuilder: (context) =>
+                  ([...suggestions]..sort(
+                        (a, b) => a.toLowerCase().compareTo(b.toLowerCase()),
+                      ))
+                      .map(
+                        (value) => PopupMenuItem<String>(
+                          value: value,
+                          child: Text(value),
+                        ),
+                      )
+                      .toList(),
             ),
     ),
   );
 }
 
 DateTime _month(DateTime value) => DateTime(value.year, value.month);
+
+String _monthLabel(DateTime value) =>
+    '${monthNames[value.month - 1]} ${value.year}';
 
 /// The household account as one tappable line under the title on phones;
 /// the choice opens in a bottom sheet.

@@ -444,6 +444,8 @@ abstract final class AppTheme {
         ),
       ),
       popupMenuTheme: PopupMenuThemeData(
+        // Below the button, so the menu never hides what opened it.
+        position: PopupMenuPosition.under,
         color: scheme.surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(

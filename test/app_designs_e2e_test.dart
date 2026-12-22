@@ -178,17 +178,14 @@ void main() {
     }
   }
 
-  testWidgets('the brightness button switches to dark and stores it', (
-    tester,
-  ) async {
+  testWidgets('the sidebar switches to dark and stores it', (tester) async {
     final database = await _seed('light');
     addTearDown(() => tester.runAsync(database.close));
     await _pumpApp(tester, database, const Size(1440, 900));
     expect(_currentBrightness(tester), Brightness.light);
 
-    await tester.tap(find.byTooltip('Hell oder Dunkel').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Dunkel').last);
+    // The sidebar shows the three choices side by side.
+    await tester.tap(find.byTooltip('Dunkel').first);
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }

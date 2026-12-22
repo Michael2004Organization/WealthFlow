@@ -61,7 +61,7 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
       ...masterData
           .where((item) => item.kind == 'category')
           .map((item) => item.value),
-    }.toList()..sort();
+    }.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
     final bookingAccounts = householdAccounts(
       accounts,
       investments: investments,

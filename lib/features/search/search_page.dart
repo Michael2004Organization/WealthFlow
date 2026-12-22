@@ -452,10 +452,10 @@ final _commandList = <_Command>[
     'buchungen ausgaben einnahmen',
   ),
   _page(
-    'Vermögen',
-    Icons.show_chart_rounded,
+    'Konten & Depot',
+    Icons.account_balance_wallet_outlined,
     ShellPage.assets,
-    'depot konten portfolio',
+    'vermögen depot konten portfolio dividenden',
   ),
   _page(
     'Statistik',
