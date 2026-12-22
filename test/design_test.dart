@@ -6,34 +6,28 @@ import 'package:wealthflow/app/design.dart';
 void main() {
   group('DesignChoice', () {
     test('reads stored values', () {
-      expect(
-        DesignChoice.parse('bento'),
-        const DesignChoice(AppDesign.bento, ThemeMode.dark),
-      );
-      expect(
-        DesignChoice.parse('terminal'),
-        const DesignChoice(AppDesign.terminal, ThemeMode.dark),
-      );
-      expect(
-        DesignChoice.parse('light'),
-        const DesignChoice(AppDesign.classic, ThemeMode.light),
-      );
-      expect(
-        DesignChoice.parse('dark'),
-        const DesignChoice(AppDesign.classic, ThemeMode.dark),
-      );
+      expect(DesignChoice.parse('light').mode, ThemeMode.light);
+      expect(DesignChoice.parse('dark').mode, ThemeMode.dark);
+      expect(DesignChoice.parse('system').mode, ThemeMode.system);
     });
 
-    test('unknown or missing values fall back to classic/system', () {
-      for (final value in [null, '', 'system', 'neon']) {
-        expect(
-          DesignChoice.parse(value),
-          const DesignChoice(AppDesign.classic, ThemeMode.system),
-        );
+    test('values of the removed designs are read as dark', () {
+      expect(DesignChoice.parse('bento').mode, ThemeMode.dark);
+      expect(DesignChoice.parse('terminal').mode, ThemeMode.dark);
+    });
+
+    test('unknown or missing values fall back to system', () {
+      for (final value in [null, '', 'neon']) {
+        expect(DesignChoice.parse(value).mode, ThemeMode.system);
       }
     });
 
     test('every choice round-trips through its stored value', () {
+      expect(DesignChoice.all.map((c) => c.label), [
+        'System',
+        'Hell',
+        'Dunkel',
+      ]);
       for (final choice in DesignChoice.all) {
         expect(DesignChoice.parse(choice.storedValue), choice);
       }
@@ -41,28 +35,15 @@ void main() {
   });
 
   group('AppTheme', () {
-    test('Bento and Terminal are dark, even as the light theme', () {
-      for (final design in [AppDesign.bento, AppDesign.terminal]) {
-        expect(AppTheme.light(design).brightness, Brightness.dark);
-        expect(AppTheme.dark(design).brightness, Brightness.dark);
-      }
-      expect(AppTheme.light().brightness, Brightness.light);
-    });
-
-    test('each theme carries its colors and style', () {
-      final terminal = AppTheme.dark(AppDesign.terminal);
-      expect(terminal.extension<WealthColors>(), WealthColors.terminal);
-      expect(terminal.extension<DesignStyle>(), DesignStyle.terminal);
-      expect(
-        terminal.textTheme.headlineSmall?.fontFamily,
-        DesignStyle.terminal.displayFont,
-      );
-
-      final bento = AppTheme.dark(AppDesign.bento);
-      expect(bento.extension<WealthColors>(), WealthColors.bento);
-      expect(bento.extension<DesignStyle>()!.outlinedCards, isFalse);
-
-      expect(AppTheme.light().extension<WealthColors>(), WealthColors.light);
+    test('light and dark carry their brightness, colors and style', () {
+      final light = AppTheme.light();
+      final dark = AppTheme.dark();
+      expect(light.brightness, Brightness.light);
+      expect(dark.brightness, Brightness.dark);
+      expect(light.extension<WealthColors>(), WealthColors.light);
+      expect(dark.extension<WealthColors>(), WealthColors.dark);
+      expect(light.extension<DesignStyle>(), DesignStyle.standard);
+      expect(dark.extension<DesignStyle>(), DesignStyle.standard);
     });
   });
 }

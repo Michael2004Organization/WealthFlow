@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/design.dart';
 import '../providers.dart';
 
-/// Palette button that switches between Bento, Terminal and Hell & Dunkel.
+/// Button that switches between light, dark and following the system.
 ///
 /// With [expanded] it shows the current design next to the icon (sidebar);
 /// otherwise it is an icon button (phone headers).
@@ -18,7 +18,7 @@ class DesignSwitcher extends ConsumerWidget {
     final current = ref.watch(designChoiceProvider);
     final scheme = Theme.of(context).colorScheme;
     return PopupMenuButton<DesignChoice>(
-      tooltip: 'Design wechseln',
+      tooltip: 'Hell oder Dunkel',
       initialValue: current,
       onSelected: (choice) => saveDesignChoice(ref, choice),
       itemBuilder: (context) => [
@@ -35,22 +35,14 @@ class DesignSwitcher extends ConsumerWidget {
               child: Row(
                 children: [
                   Icon(
-                    Icons.palette_outlined,
+                    Icons.contrast_rounded,
                     size: 18,
                     color: scheme.onSurfaceVariant,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      // Short enough for the sidebar; the menu has the rest.
-                      switch (current.design) {
-                        AppDesign.classic => switch (current.mode) {
-                          ThemeMode.light => 'Hell',
-                          ThemeMode.dark => 'Dunkel',
-                          ThemeMode.system => 'Automatisch',
-                        },
-                        _ => current.design.label,
-                      },
+                      current.label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: scheme.onSurfaceVariant),
@@ -68,8 +60,8 @@ class DesignSwitcher extends ConsumerWidget {
               width: 44,
               height: 44,
               child: Icon(
-                Icons.palette_outlined,
-                semanticLabel: 'Design wechseln',
+                Icons.contrast_rounded,
+                semanticLabel: 'Hell oder Dunkel',
               ),
             ),
     );

@@ -7,7 +7,6 @@ import 'package:wealthflow_core/finance/exchange_rate_defaults.dart';
 import 'package:wealthflow_core/finance/withholding_tax_defaults.dart';
 
 import '../../app/app_theme.dart';
-import '../../app/design.dart';
 import '../../core/providers.dart';
 import '../../core/widgets/common_widgets.dart';
 
@@ -1210,14 +1209,11 @@ class _Fact extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = WealthColors.of(context);
-    final style = DesignStyle.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: highlight ? colors.expenseSoft : colors.neutralSoft,
-        borderRadius: BorderRadius.circular(
-          style.radiusControl < 8 ? style.radiusControl : 8,
-        ),
+        borderRadius: BorderRadius.circular(8),
       ),
       child: Text.rich(
         TextSpan(

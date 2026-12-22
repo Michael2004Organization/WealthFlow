@@ -278,15 +278,11 @@ final isAdminProvider = Provider<bool>(
   (ref) => ref.watch(currentRoleProvider) == 'admin',
 );
 
-/// The chosen design and brightness, read from the `themeMode` preference.
+/// The chosen brightness, read from the `themeMode` preference.
 final designChoiceProvider = Provider<DesignChoice>((ref) {
   final preference = ref.watch(preferencesProvider).valueOrNull;
   return DesignChoice.parse(preference?.themeMode);
 });
-
-final designProvider = Provider<AppDesign>(
-  (ref) => ref.watch(designChoiceProvider).design,
-);
 
 final themeModeProvider = Provider<ThemeMode>(
   (ref) => ref.watch(designChoiceProvider).mode,

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wealthflow/app/app_theme.dart';
-import 'package:wealthflow/app/design.dart';
 import 'package:wealthflow/core/providers.dart';
 import 'package:wealthflow/features/settings/master_data_page.dart';
 import 'package:wealthflow_core/database/app_database.dart';
@@ -19,8 +18,8 @@ MasterDataData _item(String kind, String value) => MasterDataData(
 
 Future<void> _pump(
   WidgetTester tester,
-  Size size,
-  AppDesign design, {
+  Size size, {
+  Brightness brightness = Brightness.dark,
   bool admin = true,
 }) async {
   tester.view.physicalSize = size;
@@ -63,7 +62,9 @@ Future<void> _pump(
         ),
       ],
       child: MaterialApp(
-        theme: AppTheme.dark(design),
+        theme: brightness == Brightness.light
+            ? AppTheme.light()
+            : AppTheme.dark(),
         home: const Scaffold(body: MasterDataPage()),
       ),
     ),
@@ -72,12 +73,12 @@ Future<void> _pump(
 }
 
 void main() {
-  for (final design in AppDesign.values) {
+  for (final brightness in Brightness.values) {
     for (final size in const [Size(390, 844), Size(1280, 800)]) {
-      testWidgets('builds in ${design.name} at ${size.width.toInt()} px', (
+      testWidgets('builds in ${brightness.name} at ${size.width.toInt()} px', (
         tester,
       ) async {
-        await _pump(tester, size, design);
+        await _pump(tester, size, brightness: brightness);
         expect(tester.takeException(), isNull);
         expect(find.text('Lebensmittel'), findsOneWidget);
         expect(find.text('in 12 Einträgen'), findsOneWidget);
@@ -100,7 +101,7 @@ void main() {
   }
 
   testWidgets('switches kind and filters by search', (tester) async {
-    await _pump(tester, const Size(1280, 800), AppDesign.classic);
+    await _pump(tester, const Size(1280, 800));
     await tester.tap(find.text('Händler & Quellen'));
     await tester.pumpAndSettle();
     expect(find.text('Rewe'), findsOneWidget);
@@ -113,7 +114,7 @@ void main() {
   });
 
   testWidgets('suggestion chips add common values', (tester) async {
-    await _pump(tester, const Size(1280, 800), AppDesign.classic);
+    await _pump(tester, const Size(1280, 800));
     // Known values are not suggested again.
     expect(find.widgetWithText(ActionChip, 'Lebensmittel'), findsNothing);
     expect(find.widgetWithText(ActionChip, 'Wohnen'), findsOneWidget);
@@ -121,7 +122,7 @@ void main() {
 
   for (final admin in [true, false]) {
     testWidgets('countries show tax facts (admin: $admin)', (tester) async {
-      await _pump(tester, const Size(1280, 900), AppDesign.bento, admin: admin);
+      await _pump(tester, const Size(1280, 900), admin: admin);
       await tester.tap(find.text('Länder'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
@@ -150,7 +151,7 @@ void main() {
   }
 
   testWidgets('tax dialog offers the standard value', (tester) async {
-    await _pump(tester, const Size(1280, 900), AppDesign.classic);
+    await _pump(tester, const Size(1280, 900));
     await tester.tap(find.text('Länder'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Schweiz'));
