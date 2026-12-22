@@ -152,7 +152,7 @@ void main() {
     );
   });
 
-  test('schema 24 gets the cancel mark for sales', () async {
+  test('schema 24 gets the cancel mark and the goals', () async {
     final folder = await Directory.systemTemp.createTemp('wealthflow-v24');
     addTearDown(() => folder.delete(recursive: true));
     final file = File('${folder.path}/db.sqlite');
@@ -160,11 +160,13 @@ void main() {
     await old.customStatement(
       'ALTER TABLE portfolio_sales DROP COLUMN deleted_at',
     );
+    await old.customStatement('DROP TABLE savings_goals');
     await old.customStatement('PRAGMA user_version = 24');
     await old.close();
 
     final database = AppDatabase.forTesting(NativeDatabase(file));
     addTearDown(database.close);
     expect(await database.watchPortfolioSales('u').first, isEmpty);
+    expect(await database.watchSavingsGoals('u').first, isEmpty);
   });
 }

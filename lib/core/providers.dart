@@ -177,6 +177,13 @@ final categoryBudgetsProvider = StreamProvider<List<CategoryBudget>>((ref) {
       : ref.watch(databaseProvider).watchCategoryBudgets(userId);
 });
 
+final savingsGoalsProvider = StreamProvider<List<SavingsGoal>>((ref) {
+  final userId = ref.watch(currentUserIdProvider);
+  return userId == null
+      ? Stream.value(const <SavingsGoal>[])
+      : ref.watch(databaseProvider).watchSavingsGoals(userId);
+});
+
 final dividendReceiptsProvider = StreamProvider<List<DividendReceipt>>((ref) {
   final userId = ref.watch(currentUserIdProvider);
   return userId == null

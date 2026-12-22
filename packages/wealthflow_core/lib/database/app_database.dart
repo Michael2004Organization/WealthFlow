@@ -28,6 +28,7 @@ part 'queries/data_transfer.dart';
 part 'queries/preferences.dart';
 part 'queries/standing_orders.dart';
 part 'queries/budgets.dart';
+part 'queries/savings_goals.dart';
 part 'queries/dividend_receipts.dart';
 part 'queries/master_data.dart';
 part 'queries/trash.dart';
@@ -461,6 +462,28 @@ class CategoryBudgets extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// Something the user saves for.
+class SavingsGoals extends Table {
+  TextColumn get id => text()();
+  TextColumn get userId => text().references(Users, #id)();
+  TextColumn get name => text()();
+
+  /// In the base currency, like [savedAmount].
+  RealColumn get targetAmount => real()();
+  DateTimeColumn get targetDate => dateTime().nullable()();
+
+  /// The balance of this account counts as saved; empty when the user
+  /// enters [savedAmount].
+  TextColumn get accountId => text().withDefault(const Constant(''))();
+  RealColumn get savedAmount => real().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 /// A projected dividend the user confirmed (or marked as not received).
 /// The id follows from position and payment month, see
 /// `dividendReceiptId`.
@@ -600,6 +623,7 @@ typedef DataFileWriter = Future<bool> Function(List<int> bytes, String path);
     AppErrorLogs,
     StandingOrders,
     CategoryBudgets,
+    SavingsGoals,
     DividendReceipts,
   ],
 )
@@ -735,7 +759,7 @@ final class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 25;
+  int get schemaVersion => 26;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -1057,6 +1081,9 @@ final class AppDatabase extends _$AppDatabase {
             !saleColumns.any((row) => row.data['name'] == 'deleted_at')) {
           await migrator.addColumn(portfolioSales, portfolioSales.deletedAt);
         }
+      }
+      if (from < 26) {
+        await migrator.createTable(savingsGoals);
       }
     },
   );

@@ -483,6 +483,12 @@ final _commandList = <_Command>[
     'prognose kontostand minus zukunft',
   ),
   _more(
+    'Sparziele',
+    Icons.flag_rounded,
+    'savingsGoals',
+    'sparziel sparen urlaub rate',
+  ),
+  _more(
     'Abos & Verträge',
     Icons.autorenew_rounded,
     'subscriptions',
