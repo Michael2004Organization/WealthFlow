@@ -437,6 +437,7 @@ extension PortfolioQueries on AppDatabase {
     required double pricePerUnit,
     required double fees,
     required DateTime soldAt,
+    String? id,
   }) async {
     if (quantity <= 0 || pricePerUnit < 0 || fees < 0) {
       throw ArgumentError('Verkaufsdaten sind ungültig.');
@@ -533,7 +534,7 @@ extension PortfolioQueries on AppDatabase {
     await transaction(() async {
       await into(portfolioSales).insert(
         PortfolioSalesCompanion.insert(
-          id: AppDatabase._uuid.v4(),
+          id: id ?? AppDatabase._uuid.v4(),
           userId: userId,
           accountId: investment.accountId,
           investmentId: Value(investment.id),

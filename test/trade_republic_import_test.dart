@@ -239,5 +239,127 @@ void main() {
       expect(summary.imported, 0);
       expect(summary.failures.single, contains('US0378331005'));
     });
+
+    BrokerTransaction row(
+      BrokerTransactionKind kind,
+      String id,
+      DateTime date, {
+      double shares = 1,
+      double amount = 10,
+    }) => BrokerTransaction(
+      kind: kind,
+      id: id,
+      date: date,
+      isin: 'US1',
+      name: 'Aktie',
+      assetType: 'Aktie',
+      shares: shares,
+      price: 10,
+      amount: amount,
+      fee: 0,
+      tax: 0,
+    );
+    Future<BrokerImportSummary> run(List<BrokerTransaction> rows) =>
+        database.importBrokerTransactions(
+          userId: _userId,
+          accountId: 'tr',
+          transactions: rows,
+        );
+    const buy = BrokerTransactionKind.buy;
+    const sell = BrokerTransactionKind.sell;
+    const dividend = BrokerTransactionKind.dividend;
+
+    test('gleiche Verkäufe und zwei Dividenden im Monat zählen', () async {
+      final rows = [
+        row(buy, 'k', DateTime(2026, 1, 5), shares: 5),
+        row(sell, 'v1', DateTime(2026, 3, 2)),
+        row(sell, 'v2', DateTime(2026, 3, 2)),
+        row(dividend, 'd1', DateTime(2026, 4, 2), amount: 3),
+        row(dividend, 'd2', DateTime(2026, 4, 20), amount: 4),
+      ];
+      final first = await run(rows);
+      expect((first.sells, first.dividends), (2, 2));
+      final again = await run(rows.reversed.toList());
+      expect((again.imported, again.duplicates), (0, 5));
+      expect(again.failures, isEmpty);
+    });
+
+    test('nach Komplettverkauf: Dividende und erneuter Import', () async {
+      final rows = [
+        row(buy, 'k', DateTime(2026, 1, 5)),
+        row(sell, 'v', DateTime(2026, 3, 2)),
+        row(dividend, 'd', DateTime(2026, 3, 20)),
+      ];
+      final first = await run(rows);
+      expect(first.failures, isEmpty);
+      expect(first.imported, 3);
+      final again = await run(rows);
+      expect((again.imported, again.duplicates), (0, 3));
+      expect(again.failures, isEmpty);
+    });
+
+    test('von Hand erfasster Verkauf steht nur für eine Zeile', () async {
+      await run([row(buy, 'k', DateTime(2026, 1, 5), shares: 5)]);
+      final position = await database.select(database.investments).getSingle();
+      await database.sellInvestment(
+        userId: _userId,
+        investmentId: position.id,
+        quantity: 1,
+        pricePerUnit: 10,
+        fees: 0,
+        soldAt: DateTime(2026, 3, 2, 14),
+      );
+      final sales = [
+        row(sell, 'v1', DateTime(2026, 3, 2)),
+        row(sell, 'v2', DateTime(2026, 3, 2)),
+      ];
+      final summary = await run(sales);
+      expect((summary.sells, summary.duplicates), (1, 1));
+      expect((await run(sales)).duplicates, 2);
+    });
+
+    test('aus der Vorschau bestätigte Dividende wird erkannt', () async {
+      await run([row(buy, 'k', DateTime(2026, 1, 5), shares: 5)]);
+      final position = await database.select(database.investments).getSingle();
+      await database.receiveDividend(
+        userId: _userId,
+        investment: position,
+        accountId: 'tr',
+        dueDate: DateTime(2026, 4, 15),
+        amount: 3.8,
+      );
+      final summary = await run([
+        row(dividend, 'd', DateTime(2026, 4, 20), amount: 4),
+      ]);
+      expect((summary.dividends, summary.duplicates), (0, 1));
+    });
+
+    test('die Vorschau zeigt jede Zeile und ändert nichts', () async {
+      await run([row(buy, 'k', DateTime(2026, 1, 5))]);
+      final before = await database.select(database.accounts).getSingle();
+      final summary = await database.previewBrokerTransactions(
+        userId: _userId,
+        accountId: 'tr',
+        transactions: [
+          row(buy, 'k', DateTime(2026, 1, 5)),
+          row(buy, 'k2', DateTime(2026, 1, 6)),
+          row(sell, 'v', DateTime(2026, 2, 6), shares: 9),
+          row(sell, 'v2', DateTime(2026, 2, 7), shares: 2),
+        ],
+      );
+      expect(summary.rows.map((row) => row.status), [
+        BrokerRowStatus.duplicate,
+        BrokerRowStatus.imported,
+        BrokerRowStatus.failed,
+        BrokerRowStatus.imported,
+      ]);
+      expect(await database.select(database.portfolioSales).get(), isEmpty);
+      expect(
+        await database.select(database.investmentPurchases).get(),
+        hasLength(1),
+      );
+      final after = await database.select(database.accounts).getSingle();
+      expect(after.balance, before.balance);
+    });
   });
 }

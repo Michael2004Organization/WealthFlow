@@ -12,6 +12,7 @@ extension DividendReceiptQueries on AppDatabase {
   /// booking (category "Dividende"); on a portfolio account the cash balance
   /// grows, like the proceeds of a sale. [dueDate] is the projected date
   /// the confirmation belongs to; [paymentDate] the real one (default).
+  /// [receiptId] is for a further dividend in the same month.
   Future<void> receiveDividend({
     required String userId,
     required Investment investment,
@@ -19,11 +20,12 @@ extension DividendReceiptQueries on AppDatabase {
     required DateTime dueDate,
     DateTime? paymentDate,
     required double amount,
+    String? receiptId,
   }) async {
     if (amount <= 0) {
       throw ArgumentError('Der Betrag muss größer als 0 sein.');
     }
-    final id = dividendReceiptId(investment.id, dueDate);
+    final id = receiptId ?? dividendReceiptId(investment.id, dueDate);
     final paid = paymentDate ?? dueDate;
     final existing = await (select(
       dividendReceipts,
