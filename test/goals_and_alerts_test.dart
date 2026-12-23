@@ -34,6 +34,7 @@ void main() {
   test('Notgroschen in Monaten', () {
     expect(emergencyMonths(liquid: 6000, averageMonthlyExpenses: 2000), 3);
     expect(emergencyMonths(liquid: 6000, averageMonthlyExpenses: 0), isNull);
+    expect(emergencyMonths(liquid: -500, averageMonthlyExpenses: 2000), 0);
   });
 
   test('Monate bis zum Vermögensziel', () {

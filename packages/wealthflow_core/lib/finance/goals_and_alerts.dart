@@ -5,11 +5,14 @@ import 'budget_period.dart';
 
 /// How many months of spending the readily available money would cover.
 ///
-/// Returns null without spending to compare against.
+/// Returns null without spending to compare against, and 0 when the money is
+/// overdrawn.
 double? emergencyMonths({
   required double liquid,
   required double averageMonthlyExpenses,
-}) => averageMonthlyExpenses <= 0 ? null : liquid / averageMonthlyExpenses;
+}) => averageMonthlyExpenses <= 0
+    ? null
+    : math.max(0, liquid) / averageMonthlyExpenses;
 
 /// Months until [current] reaches [goal] when [monthlySaving] is added every
 /// month and everything grows by [annualReturn] (e.g. 0.05 for 5 %).

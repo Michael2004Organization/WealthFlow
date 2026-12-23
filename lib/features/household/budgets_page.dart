@@ -7,6 +7,8 @@ import 'package:wealthflow_core/finance/category_budget.dart';
 
 import '../../app/app_theme.dart';
 import '../../core/providers.dart';
+import '../../core/category_style.dart';
+import '../../core/widgets/bento.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/save_feedback.dart';
 
@@ -31,7 +33,7 @@ class _BudgetsPageState extends ConsumerState<BudgetsPage> {
       padding: const EdgeInsets.all(24),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 900),
+          constraints: const BoxConstraints(maxWidth: 1200),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -137,27 +139,37 @@ class _BudgetsPageState extends ConsumerState<BudgetsPage> {
                               finished: _month.isBefore(current),
                               month: _month,
                             ),
-                            const SizedBox(height: 12),
-                            Card(
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 8,
-                                ),
-                                child: Column(
+                            const SizedBox(height: 14),
+                            LayoutBuilder(
+                              builder: (context, constraints) {
+                                final width = constraints.maxWidth < 700
+                                    ? constraints.maxWidth
+                                    : (constraints.maxWidth - 14) / 2;
+                                return Wrap(
+                                  spacing: 14,
+                                  runSpacing: 14,
                                   children: [
                                     for (final item in progress)
-                                      BudgetBar(
-                                        progress: item,
-                                        onTap: () => showBudgetEditor(
-                                          context,
-                                          ref,
-                                          budget: item.budget,
+                                      SizedBox(
+                                        width: width,
+                                        child: BentoCard(
+                                          flush: true,
+                                          child: BudgetBar(
+                                            progress: item,
+                                            showIcon: true,
+                                            onTap: () => showBudgetEditor(
+                                              context,
+                                              ref,
+                                              budget: item.budget,
+                                            ),
+                                            onDelete: () =>
+                                                _delete(item.budget),
+                                          ),
                                         ),
-                                        onDelete: () => _delete(item.budget),
                                       ),
                                   ],
-                                ),
-                              ),
+                                );
+                              },
                             ),
                           ],
                         ],
@@ -216,7 +228,6 @@ class _MonthSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = WealthColors.of(context);
     final spent = progress.fold(0.0, (sum, item) => sum + item.spent);
     final available = progress.fold(0.0, (sum, item) => sum + item.available);
     final kept = progress
@@ -241,48 +252,61 @@ class _MonthSummary extends StatelessWidget {
         }
       });
     }
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Eyebrow(finished ? 'Rückblick' : 'Alle Budgets'),
-            const SizedBox(height: 6),
-            Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: money(spent),
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  TextSpan(
-                    text: ' von ${money(available)}',
-                    style: TextStyle(color: colors.muted),
-                  ),
-                ],
-              ),
+    final over = progress
+        .where((item) => item.state == BudgetState.over)
+        .length;
+    final warning = progress
+        .where((item) => item.state == BudgetState.warning)
+        .length;
+    return HeroWithStats(
+      hero: HeroTile(
+        label:
+            '${finished ? 'Rückblick' : 'Alle Budgets'} · ${monthLabel(month)}',
+        value: money(spent),
+        children: [
+          HeroNote('von ${money(available)} ausgegeben'),
+          const SizedBox(height: 14),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: available <= 0 ? 0 : (spent / available).clamp(0.0, 1.0),
+              minHeight: 8,
+              color: Colors.white,
+              backgroundColor: Colors.white.withValues(alpha: .2),
             ),
-            const SizedBox(height: 4),
-            Text(
-              finished
-                  ? '$kept von ${progress.length} Budgets eingehalten'
-                  : spent <= available
-                  ? '${money(available - spent)} noch frei'
-                  : '${money(spent - available)} über dem Plan',
-              style: TextStyle(
-                color: finished && kept == progress.length
-                    ? colors.income
-                    : colors.muted,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
+      stats: [
+        StatTile(
+          label: spent <= available ? 'Noch frei' : 'Über dem Plan',
+          value: money((available - spent).abs()),
+          sub: available <= 0
+              ? null
+              : '${(spent / available * 100).round()} % verbraucht',
+          tone: spent <= available ? BentoTone.mint : BentoTone.peach,
+        ),
+        StatTile(
+          label: 'Eingehalten',
+          value: '$kept von ${progress.length}',
+          sub: finished ? 'Monat abgeschlossen' : 'bisher im Rahmen',
+          tone: finished && kept == progress.length
+              ? BentoTone.mint
+              : BentoTone.plain,
+        ),
+        StatTile(
+          label: 'Knapp',
+          value: '$warning',
+          sub: 'ab 80 % verbraucht',
+          tone: warning > 0 ? BentoTone.peach : BentoTone.plain,
+        ),
+        StatTile(
+          label: 'Überzogen',
+          value: '$over',
+          sub: over == 0 ? 'alles im Plan' : 'über 100 %',
+          tone: over > 0 ? BentoTone.peach : BentoTone.plain,
+        ),
+      ],
     );
   }
 }
@@ -295,6 +319,7 @@ class BudgetBar extends StatelessWidget {
     this.onTap,
     this.onDelete,
     this.dense = false,
+    this.showIcon = false,
     super.key,
   });
 
@@ -302,6 +327,9 @@ class BudgetBar extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onDelete;
   final bool dense;
+
+  /// The category's symbol in its colour, before the name.
+  final bool showIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -327,6 +355,20 @@ class BudgetBar extends StatelessWidget {
           children: [
             Row(
               children: [
+                if (showIcon) ...[
+                  IconTile(
+                    size: 32,
+                    icon:
+                        CategoryStyle.icon(progress.budget.category) ??
+                        Icons.donut_large_rounded,
+                    background: CategoryStyle.color(
+                      context,
+                      progress.budget.category,
+                    ),
+                    foreground: Colors.white,
+                  ),
+                  const SizedBox(width: 10),
+                ],
                 Expanded(
                   child: Text(
                     progress.budget.category,
