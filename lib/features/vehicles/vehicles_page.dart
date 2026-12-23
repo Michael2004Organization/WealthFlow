@@ -7,8 +7,8 @@ import 'package:uuid/uuid.dart';
 import 'package:wealthflow_core/database/app_database.dart';
 import 'package:wealthflow_core/finance/amount_input.dart';
 
-import '../../app/app_theme.dart';
 import '../../core/providers.dart';
+import '../../core/widgets/bento.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/save_feedback.dart';
 
@@ -65,40 +65,67 @@ class VehiclesPage extends ConsumerWidget {
                       0,
                       (sum, vehicle) => sum + vehicle.currentValue,
                     );
+                    final now = DateTime.now();
+                    final thisYear = costs
+                        .where((cost) => cost.bookingDate.year == now.year)
+                        .toList();
+                    final yearTotal = thisYear.fold<double>(
+                      0,
+                      (sum, cost) => sum + cost.amount,
+                    );
+                    final byCategory = <String, double>{};
+                    for (final cost in thisYear) {
+                      byCategory.update(
+                        cost.category,
+                        (sum) => sum + cost.amount,
+                        ifAbsent: () => cost.amount,
+                      );
+                    }
+                    final topCategory = byCategory.entries.isEmpty
+                        ? null
+                        : byCategory.entries.reduce(
+                            (a, b) => b.value > a.value ? b : a,
+                          );
                     return ListView(
                       children: [
-                        LayoutBuilder(
-                          builder: (context, constraints) {
-                            final width = constraints.maxWidth < 700
-                                ? constraints.maxWidth
-                                : (constraints.maxWidth - 16) / 2;
-                            return Wrap(
-                              spacing: 16,
-                              runSpacing: 16,
-                              children: [
-                                SizedBox(
-                                  width: width,
-                                  child: MetricCard(
-                                    title: 'Aktueller Fuhrparkwert',
-                                    value: money(fleetValue),
-                                    caption: '${items.length} Fahrzeuge',
-                                    icon: Icons.directions_car_filled_rounded,
-                                    color: WealthColors.of(context).chart[2],
-                                  ),
-                                ),
-                                SizedBox(
-                                  width: width,
-                                  child: MetricCard(
-                                    title: 'Fahrzeugkosten gesamt',
-                                    value: money(total),
-                                    caption: '${costs.length} Kosteneinträge',
-                                    icon: Icons.car_repair_rounded,
-                                    color: WealthColors.of(context).expense,
-                                  ),
-                                ),
-                              ],
-                            );
-                          },
+                        HeroWithStats(
+                          hero: HeroTile(
+                            label: 'Aktueller Fuhrparkwert',
+                            value: money(fleetValue),
+                            children: [
+                              HeroNote(
+                                items.length == 1
+                                    ? '1 Fahrzeug'
+                                    : '${items.length} Fahrzeuge',
+                              ),
+                            ],
+                          ),
+                          stats: [
+                            StatTile(
+                              label: 'Kosten ${now.year}',
+                              value: money(yearTotal),
+                              sub: '${thisYear.length} Einträge',
+                              tone: BentoTone.peach,
+                            ),
+                            StatTile(
+                              label: 'Pro Monat',
+                              value: money(yearTotal / now.month),
+                              sub: 'Schnitt ${now.year}',
+                            ),
+                            StatTile(
+                              label: 'Größter Posten',
+                              value: topCategory == null
+                                  ? '–'
+                                  : money(topCategory.value),
+                              sub: topCategory?.key ?? 'Noch keine Kosten',
+                              tone: BentoTone.sky,
+                            ),
+                            StatTile(
+                              label: 'Kosten gesamt',
+                              value: money(total),
+                              sub: '${costs.length} Einträge',
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 16),
                         LayoutBuilder(
@@ -129,13 +156,9 @@ class VehiclesPage extends ConsumerWidget {
                         ),
                         if (costs.isNotEmpty) ...[
                           const SizedBox(height: 24),
-                          Text(
-                            'Letzte Kosten',
-                            style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                          ),
-                          const SizedBox(height: 10),
-                          Card(
+                          BentoCard(
+                            title: 'Letzte Kosten',
+                            flush: true,
                             child: Column(
                               children: [
                                 for (final cost in costs.take(12))

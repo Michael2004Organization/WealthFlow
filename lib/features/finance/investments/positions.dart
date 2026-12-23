@@ -26,9 +26,16 @@ String _instrumentCurrency(Investment investment) =>
     : investment.instrumentCurrency;
 
 class _InvestmentTile extends ConsumerWidget {
-  const _InvestmentTile({required this.item, required this.purchaseCount});
+  const _InvestmentTile({
+    required this.item,
+    required this.purchaseCount,
+    this.share = 0,
+  });
   final Investment item;
   final int purchaseCount;
+
+  /// Part of the depot's securities, 0 to 1.
+  final double share;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -44,7 +51,6 @@ class _InvestmentTile extends ConsumerWidget {
         ref.watch(investmentPurchasesProvider).valueOrNull ??
         const <InvestmentPurchase>[];
     final percent = cost == 0 ? null : gain / cost * 100;
-    final colors = WealthColors.of(context);
     return ListTile(
       contentPadding: const EdgeInsets.fromLTRB(16, 6, 4, 6),
       onTap: () => _showInvestmentDetails(
@@ -57,6 +63,8 @@ class _InvestmentTile extends ConsumerWidget {
       ),
       leading: IconTile(
         size: 40,
+        background: CategoryStyle.color(context, item.name),
+        foreground: Colors.white,
         label: (item.symbol.isEmpty ? item.name : item.symbol)
             .substring(
               0,
@@ -73,10 +81,23 @@ class _InvestmentTile extends ConsumerWidget {
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(fontWeight: FontWeight.w600),
       ),
-      subtitle: Text(
-        '${quantityText(item.quantity)} Stück · ${item.assetType}',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${item.assetType} · ${quantityText(item.quantity)} Stück'
+            '${share > 0 ? ' · ${(share * 100).round()} %' : ''}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          if (share > 0) ...[
+            const SizedBox(height: 6),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 180),
+              child: ShareBar(share: share),
+            ),
+          ],
+        ],
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
@@ -87,17 +108,17 @@ class _InvestmentTile extends ConsumerWidget {
             children: [
               Text(
                 money(value),
-                style: const TextStyle(fontWeight: FontWeight.w700),
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-              Text(
-                percent == null
+              const SizedBox(height: 4),
+              GainBadge(
+                positive: positive,
+                text: percent == null
                     ? signedMoney(gain, income: positive)
                     : '${positive ? '+' : '−'}${percent.abs().toStringAsFixed(1).replaceAll('.', ',')} %',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: colors.amount(income: positive),
-                  fontWeight: FontWeight.w600,
-                ),
               ),
             ],
           ),

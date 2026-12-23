@@ -10,6 +10,7 @@ import 'package:wealthflow_core/finance/currencies.dart';
 
 import '../../app/app_theme.dart';
 import '../../core/providers.dart';
+import '../../core/widgets/bento.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/save_feedback.dart';
 import 'reconcile_dialog.dart';
@@ -81,96 +82,99 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                       );
                     }
                     final converter = ref.watch(currencyConverterProvider);
-                    final total = items.fold<double>(
-                      0,
-                      (sum, item) =>
-                          sum +
-                          converter.toBase(
-                            accountBalanceAt(
-                              account: item,
-                              date: DateTime.now(),
-                              histories: histories,
-                              entries: entries,
-                              investments: investments,
-                              purchases: purchases,
-                              sales: sales,
-                              receipts: receipts,
-                            ),
-                            item.currency,
+                    final balances = {
+                      for (final item in items)
+                        item.id: converter.toBase(
+                          accountBalanceAt(
+                            account: item,
+                            date: DateTime.now(),
+                            histories: histories,
+                            entries: entries,
+                            investments: investments,
+                            purchases: purchases,
+                            sales: sales,
+                            receipts: receipts,
                           ),
+                          item.currency,
+                        ),
+                    };
+                    final total = balances.values.fold<double>(
+                      0,
+                      (sum, value) => sum + value,
+                    );
+                    double sumOf(String type) => items
+                        .where((item) => item.usageType == type)
+                        .fold<double>(
+                          0,
+                          (sum, item) => sum + balances[item.id]!,
+                        );
+                    int countOf(String type) =>
+                        items.where((item) => item.usageType == type).length;
+                    String accountsText(int count) =>
+                        count == 1 ? '1 Konto' : '$count Konten';
+                    final otherCount =
+                        items.length -
+                        countOf('household') -
+                        countOf('portfolio');
+                    final largest = items.reduce(
+                      (a, b) => balances[b.id]! > balances[a.id]! ? b : a,
                     );
                     final sorted = _sortedAccounts(items);
                     return ListView(
                       children: [
-                        Card(
-                          color: Theme.of(context).colorScheme.primaryContainer,
-                          child: Padding(
-                            padding: const EdgeInsets.all(22),
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.account_balance_wallet_rounded,
-                                  size: 34,
-                                ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      const Text('Kontostand gesamt'),
-                                      FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        alignment: Alignment.centerLeft,
-                                        child: Text(
-                                          money(total),
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .headlineSmall
-                                              ?.copyWith(
-                                                fontWeight: FontWeight.w800,
-                                              ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
+                        HeroWithStats(
+                          hero: HeroTile(
+                            label: 'Kontostand gesamt',
+                            value: money(total),
+                            children: [HeroNote(accountsText(items.length))],
                           ),
+                          stats: [
+                            StatTile(
+                              label: 'Haushaltskonten',
+                              value: money(sumOf('household')),
+                              sub: accountsText(countOf('household')),
+                              tone: BentoTone.mint,
+                            ),
+                            StatTile(
+                              label: 'Portfolio-Konten',
+                              value: money(sumOf('portfolio')),
+                              sub: accountsText(countOf('portfolio')),
+                              tone: BentoTone.sky,
+                            ),
+                            StatTile(
+                              label: 'Größtes Konto',
+                              value: money(balances[largest.id]!),
+                              sub: largest.label,
+                            ),
+                            StatTile(
+                              label: 'Nicht zugeordnet',
+                              value: money(
+                                total - sumOf('household') - sumOf('portfolio'),
+                              ),
+                              sub: otherCount == 0
+                                  ? 'Alle Konten zugeordnet'
+                                  : accountsText(otherCount),
+                              tone: otherCount == 0
+                                  ? BentoTone.plain
+                                  : BentoTone.peach,
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 16),
                         Align(
-                          alignment: Alignment.centerRight,
-                          child: SizedBox(
-                            width: 260,
-                            child: SearchableDropdownButtonFormField<String>(
-                              initialValue: _sortMode,
-                              decoration: const InputDecoration(
-                                labelText: 'Reihenfolge',
-                                prefixIcon: Icon(Icons.sort_rounded),
-                              ),
-                              items: const [
-                                DropdownMenuItem(
-                                  value: 'custom',
-                                  child: Text('Eigene'),
-                                ),
-                                DropdownMenuItem(
-                                  value: 'value-desc',
-                                  child: Text('Größter Wert zuerst'),
-                                ),
-                                DropdownMenuItem(
-                                  value: 'value-asc',
-                                  child: Text('Kleinster Wert zuerst'),
-                                ),
-                                DropdownMenuItem(
-                                  value: 'name',
-                                  child: Text('Alphabetisch'),
-                                ),
-                              ],
-                              onChanged: (value) =>
-                                  setState(() => _sortMode = value ?? 'custom'),
-                            ),
+                          alignment: Alignment.centerLeft,
+                          child: FilterPill<String>(
+                            label: 'Reihenfolge',
+                            icon: Icons.sort_rounded,
+                            value: _sortMode,
+                            options: const {
+                              'custom': 'Eigene',
+                              'value-desc': 'Größter Wert zuerst',
+                              'value-asc': 'Kleinster Wert zuerst',
+                              'name': 'Alphabetisch',
+                            },
+                            onSelected: (value) =>
+                                setState(() => _sortMode = value),
                           ),
                         ),
                         const SizedBox(height: 12),

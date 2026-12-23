@@ -188,6 +188,8 @@ class _WithdrawalCalculatorState extends State<_WithdrawalCalculator> {
                   ),
                   lineTouchData: LineTouchData(
                     touchTooltipData: LineTouchTooltipData(
+                      fitInsideHorizontally: true,
+                      fitInsideVertically: true,
                       getTooltipColor: (_) => chartTooltipColor(context),
                       getTooltipItems: (spots) => spots
                           .map(

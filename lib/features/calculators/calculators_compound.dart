@@ -275,6 +275,8 @@ class _CompoundCalculatorState extends ConsumerState<_CompoundCalculator> {
                   ),
                   lineTouchData: LineTouchData(
                     touchTooltipData: LineTouchTooltipData(
+                      fitInsideHorizontally: true,
+                      fitInsideVertically: true,
                       getTooltipColor: (_) => chartTooltipColor(context),
                       getTooltipItems: (spots) => spots
                           .map(

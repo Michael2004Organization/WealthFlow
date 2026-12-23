@@ -1,57 +1,5 @@
 part of '../investments_page.dart';
 
-class _TaxAllowanceTile extends ConsumerWidget {
-  const _TaxAllowanceTile({
-    required this.preference,
-    required this.summary,
-    required this.events,
-  });
-
-  final UserPreference? preference;
-  final PortfolioTaxSummary summary;
-  final List<PortfolioTaxEvent> events;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final maximum =
-        ref.watch(appConfigurationProvider).valueOrNull?.maximumTaxAllowance ??
-        1000;
-    return InkWell(
-      borderRadius: BorderRadius.circular(999),
-      onTap: () => _showTaxAllowanceInfo(context, summary, events),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: Theme.of(context).dividerColor),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.savings_outlined, size: 18),
-            const SizedBox(width: 8),
-            Text(
-              'Freistellung ${money(summary.allowanceRemaining)} frei',
-              style: Theme.of(context).textTheme.labelLarge,
-            ),
-            const SizedBox(width: 4),
-            const Icon(Icons.info_outline_rounded, size: 16),
-            if (preference != null)
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                tooltip: 'Betrag bearbeiten',
-                onPressed: () =>
-                    _editTaxAllowance(context, ref, preference!, maximum),
-                icon: const Icon(Icons.edit_outlined, size: 17),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 Future<void> _showTaxAllowanceInfo(
   BuildContext context,
   PortfolioTaxSummary summary,

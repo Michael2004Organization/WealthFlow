@@ -304,6 +304,8 @@ class _FreedomCalculatorState extends ConsumerState<_FreedomCalculator> {
                   ),
                   lineTouchData: LineTouchData(
                     touchTooltipData: LineTouchTooltipData(
+                      fitInsideHorizontally: true,
+                      fitInsideVertically: true,
                       getTooltipColor: (_) => chartTooltipColor(context),
                       getTooltipItems: (spots) => spots
                           .map(
