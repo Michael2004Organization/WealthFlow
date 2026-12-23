@@ -211,16 +211,20 @@ void main() {
           }
           expect(tester.takeException(), isNull, reason: section);
         }
-        if (size.width < 600) {
-          // Phones reach the tools through "Mehr".
-          for (final page in const [
-            'Statistik',
-            'Rechner',
-            'Fahrzeuge',
-            'Budgets',
-            'Stammdaten',
-            'Account',
-          ]) {
+        {
+          // Pages under "Mehr"; phones also reach the tools there.
+          for (final page
+              in size.width < 600
+                  ? const [
+                      'Statistik',
+                      'Rechner',
+                      'Fahrzeuge',
+                      'Kalender',
+                      'Budgets',
+                      'Stammdaten',
+                      'Account',
+                    ]
+                  : const ['Kalender', 'Budgets']) {
             await tester.tap(find.text(page).first);
             for (var i = 0; i < 10; i++) {
               await tester.pump(const Duration(milliseconds: 100));

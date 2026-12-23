@@ -6,6 +6,7 @@ import '../../app/app_theme.dart';
 import '../../app/app_version.dart';
 import '../../core/providers.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../calendar/calendar_page.dart';
 import '../household/budgets_page.dart';
 import '../household/cashflow_page.dart';
 import '../household/savings_goals_page.dart';
@@ -31,6 +32,7 @@ class _MorePageState extends ConsumerState<MorePage> {
     'calculators',
     'vehicles',
     'budgets',
+    'calendar',
     'cashflow',
     'savingsGoals',
     'standingOrders',
@@ -76,6 +78,13 @@ class _MorePageState extends ConsumerState<MorePage> {
       'Monatliche Grenzen je Kategorie',
       Icons.donut_large_rounded,
       BudgetsPage(),
+    ),
+    _MoreDestination(
+      'calendar',
+      'Kalender',
+      'Buchungen, Fälliges und Dividenden je Tag',
+      Icons.calendar_month_rounded,
+      CalendarPage(),
     ),
     _MoreDestination(
       'cashflow',
