@@ -1,8 +1,13 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wealthflow_core/database/app_database.dart';
 import 'package:wealthflow_core/finance/category_budget.dart';
 import 'package:wealthflow_core/finance/free_to_spend.dart';
+import 'package:wealthflow_core/finance/goals_and_alerts.dart';
+import 'package:wealthflow_core/finance/amount_input.dart';
 import 'package:wealthflow_core/finance/quick_entry.dart';
 
 import '../../app/app_theme.dart';
@@ -52,9 +57,13 @@ class CockpitData {
     required this.recent,
     required this.review,
     required this.security,
+    this.liquid = 0,
   });
 
   final FreeToSpend free;
+
+  /// Money on household and savings accounts, available at short notice.
+  final double liquid;
   final double netWorth;
 
   /// Change against the end of the previous month, if known.
@@ -72,6 +81,28 @@ class CockpitData {
   /// Things that need a decision, e.g. "2 Dividenden bestätigen".
   final List<CockpitReview> review;
   final CockpitSecurity security;
+
+  /// The finished months of [cashflow], at most the last three.
+  List<CockpitMonth> get _finishedMonths {
+    if (cashflow.length < 2) return const [];
+    final finished = cashflow.sublist(0, cashflow.length - 1);
+    return finished.sublist(math.max(0, finished.length - 3));
+  }
+
+  /// Average spending of the last finished months.
+  double get averageExpenses {
+    final months = _finishedMonths.where((m) => m.income + m.expenses > 0);
+    if (months.isEmpty) return expenses;
+    return months.fold<double>(0, (sum, m) => sum + m.expenses) / months.length;
+  }
+
+  /// Average of income minus spending in the last finished months.
+  double get monthlySaving {
+    final months = _finishedMonths.where((m) => m.income + m.expenses > 0);
+    if (months.isEmpty) return income - expenses;
+    return months.fold<double>(0, (sum, m) => sum + m.income - m.expenses) /
+        months.length;
+  }
 
   /// Share of income that was not spent this month; null without income.
   double? get savingsRate =>
@@ -1151,6 +1182,8 @@ class _CockpitLayout extends StatelessWidget {
           (2, const QuickEntryField()),
           (2, _DueTile(data: data, limit: 3)),
           (2, _NetWorthTile(data: data, chartHeight: 70)),
+          (1, _EmergencyTile(data: data)),
+          (1, _GoalTile(data: data)),
           (2, _BudgetsTile(data: data, limit: 3)),
           (2, _SecurityTile(data: data)),
         ],
@@ -1178,10 +1211,270 @@ class _CockpitLayout extends StatelessWidget {
             (1, _DueTile(data: data)),
             (1, _BudgetsTile(data: data)),
             (2, _RecentTile(data: data, limit: 4)),
+            (1, _EmergencyTile(data: data)),
+            (1, _GoalTile(data: data)),
             (2, _SecurityTile(data: data)),
           ],
         ),
       ],
     );
   }
+}
+
+/// Notgroschen: how many months of spending the available money covers.
+class _EmergencyTile extends ConsumerWidget {
+  const _EmergencyTile({required this.data});
+
+  final CockpitData data;
+
+  /// Commonly advised: three to six months of spending in reserve.
+  static const _target = 6.0;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = WealthColors.of(context);
+    final months = emergencyMonths(
+      liquid: data.liquid,
+      averageMonthlyExpenses: data.averageExpenses,
+    );
+    final color = months == null
+        ? colors.muted
+        : months >= _target
+        ? colors.income
+        : months >= 3
+        ? colors.warning
+        : colors.expense;
+    return _Tile(
+      semanticLabel: 'Notgroschen',
+      onTap: () => selectShellDestination(ref, ShellPage.assets),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _Label('Notgroschen'),
+          const SizedBox(height: 6),
+          Text(
+            months == null
+                ? '–'
+                : '${germanNumber(months, months < 10 ? 1 : 0)} Mon.',
+            style: _number(context, 30, color: color),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 6,
+            child: _Progress(
+              value: ((months ?? 0) / _target).clamp(0, 1),
+              color: color,
+              track: colors.neutralSoft,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            months == null
+                ? 'Noch keine Ausgaben zum Vergleich'
+                : months >= _target
+                ? 'Gut abgesichert'
+                : months >= 3
+                ? 'Ziel: 6 Monate'
+                : 'Unter 3 Monaten Ausgaben',
+            style: TextStyle(fontSize: 12, color: colors.muted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Vermögensziel: when net worth reaches a goal the user sets.
+class _GoalTile extends ConsumerStatefulWidget {
+  const _GoalTile({required this.data});
+
+  final CockpitData data;
+
+  @override
+  ConsumerState<_GoalTile> createState() => _GoalTileState();
+}
+
+class _GoalTileState extends ConsumerState<_GoalTile> {
+  double? _goal;
+  double _return = .05;
+  String? _loadedFor;
+
+  String _key(String userId, String name) => 'cockpit.$name.$userId';
+
+  Future<void> _load(String userId) async {
+    final preferences = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _goal = preferences.getDouble(_key(userId, 'netWorthGoal'));
+      _return = preferences.getDouble(_key(userId, 'goalReturn')) ?? .05;
+    });
+  }
+
+  Future<void> _edit() async {
+    final userId = ref.read(currentUserIdProvider);
+    if (userId == null) return;
+    final goalField = TextEditingController(
+      text: _goal == null ? '' : germanNumber(_goal!, 0),
+    );
+    final returnField = TextEditingController(
+      text: germanNumber(_return * 100, 1),
+    );
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Vermögensziel'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: goalField,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Ziel',
+                suffixText: '€',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: returnField,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Erwartete Rendite pro Jahr',
+                suffixText: '%',
+                helperText: 'Für die Prognose, z. B. 5 %',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          if (_goal != null)
+            TextButton(
+              onPressed: () {
+                goalField.text = '';
+                Navigator.pop(context, true);
+              },
+              child: const Text('Ziel entfernen'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Speichern'),
+          ),
+        ],
+      ),
+    );
+    final goal = parseMoney(goalField.text);
+    final yearly = parseAmount(returnField.text);
+    disposeAfterClose(goalField);
+    disposeAfterClose(returnField);
+    if (saved != true) return;
+    final preferences = await SharedPreferences.getInstance();
+    if (goal == null || goal <= 0) {
+      await preferences.remove(_key(userId, 'netWorthGoal'));
+    } else {
+      await preferences.setDouble(_key(userId, 'netWorthGoal'), goal);
+    }
+    if (yearly != null && yearly > -50 && yearly < 50) {
+      await preferences.setDouble(_key(userId, 'goalReturn'), yearly / 100);
+    }
+    if (mounted) await _load(userId);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final userId = ref.watch(currentUserIdProvider);
+    if (userId != null && userId != _loadedFor) {
+      _loadedFor = userId;
+      _load(userId);
+    }
+    final colors = WealthColors.of(context);
+    final data = widget.data;
+    final goal = _goal;
+    if (goal == null) {
+      return _Tile(
+        semanticLabel: 'Vermögensziel festlegen',
+        onTap: _edit,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const _Label('Vermögensziel'),
+            const SizedBox(height: 10),
+            Icon(Icons.flag_outlined, color: colors.muted, size: 28),
+            const SizedBox(height: 6),
+            Text(
+              'Ziel festlegen und sehen, wann du es erreichst',
+              style: TextStyle(fontSize: 12, color: colors.muted),
+            ),
+          ],
+        ),
+      );
+    }
+    final months = monthsToGoal(
+      current: data.netWorth,
+      goal: goal,
+      monthlySaving: data.monthlySaving,
+      annualReturn: _return,
+    );
+    final now = DateTime.now();
+    final reachedAt = months == null
+        ? null
+        : DateTime(now.year, now.month + months);
+    return _Tile(
+      semanticLabel: 'Vermögensziel',
+      onTap: _edit,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _Label('Ziel ${_hidden(ref, money(goal))}'),
+          const SizedBox(height: 6),
+          Text(
+            months == 0
+                ? 'Erreicht'
+                : reachedAt == null
+                ? 'Offen'
+                : '${monthNames[reachedAt.month - 1].substring(0, 3)} '
+                      '${reachedAt.year}',
+            style: _number(
+              context,
+              30,
+              color: months == 0 ? colors.income : null,
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 6,
+            child: _Progress(
+              value: (data.netWorth / goal).clamp(0, 1),
+              color: colors.income,
+              track: colors.neutralSoft,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            months == 0
+                ? 'Glückwunsch!'
+                : reachedAt == null
+                ? 'Mit der heutigen Sparrate nicht erreichbar'
+                : 'in ${_durationLabel(months!)}, '
+                      '${germanNumber(_return * 100, 1)} % Rendite',
+            style: TextStyle(fontSize: 12, color: colors.muted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String _durationLabel(int months) {
+  if (months < 12) return months == 1 ? '1 Monat' : '$months Monaten';
+  final years = months / 12;
+  return '${germanNumber(years, years < 10 ? 1 : 0)} Jahren';
 }

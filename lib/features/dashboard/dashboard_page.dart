@@ -10,6 +10,7 @@ import 'package:wealthflow_core/finance/allowance_harvest.dart';
 import 'package:wealthflow_core/finance/dividend_projection.dart';
 import 'package:wealthflow_core/finance/month_review.dart';
 import 'package:wealthflow_core/finance/free_to_spend.dart';
+import 'package:wealthflow_core/finance/goals_and_alerts.dart';
 import 'package:wealthflow_core/finance/portfolio_tax_summary.dart';
 
 import '../../app/app_lifecycle_guard.dart';
@@ -562,6 +563,33 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
             account.currency,
           ),
     );
+    // Notgroschen: household accounts plus savings accounts.
+    final liquid =
+        balance +
+        accounts
+            .where(
+              (account) =>
+                  account.usageType == 'savings' &&
+                  !household.contains(account),
+            )
+            .fold<double>(
+              0,
+              (sum, account) =>
+                  sum +
+                  converter.toBase(
+                    accountBalanceAt(
+                      account: account,
+                      date: now,
+                      histories: balanceHistories,
+                      entries: entries,
+                      investments: investments,
+                      purchases: purchases,
+                      sales: sales,
+                      receipts: receipts,
+                    ),
+                    account.currency,
+                  ),
+            );
     bool counts(LedgerEntry entry) =>
         entry.sourceType != 'transfer' && entry.sourceType != 'saving';
     final upcomingOrders = plannedStandingOrderBookings(
@@ -673,6 +701,19 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     ]..sort((a, b) => a.date.compareTo(b.date));
 
     final review = <CockpitReview>[
+      for (final alert in bookingAlerts(entries, now))
+        switch (alert) {
+          CategoryAboveAverage(:final category, :final increase) =>
+            CockpitReview(
+              '$category: ${(increase * 100).round()} % über dem Schnitt',
+              (ref) => selectShellDestination(ref, ShellPage.household),
+            ),
+          PossibleDuplicate(:final first) => CockpitReview(
+            'Doppelt gebucht? ${first.merchant.isNotEmpty ? first.merchant : first.description} '
+            '${money(first.amount)}',
+            (ref) => selectShellDestination(ref, ShellPage.household),
+          ),
+        },
       for (final (:account, :day) in ref.watch(accountsRunningLowProvider))
         CockpitReview(
           '${account.label} im Minus ab ${day.date.day}.${day.date.month}.',
@@ -711,6 +752,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
 
     final backup = ref.watch(backupStatusProvider).valueOrNull;
     return CockpitData(
+      liquid: liquid,
       free: free,
       netWorth: netWorth,
       netWorthChange: netWorthChange,
