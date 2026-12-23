@@ -147,7 +147,12 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
                       SizedBox(
                         width: 270,
                         child: SearchableDropdownButtonFormField<String>(
-                          key: ValueKey(selectedAccountId),
+                          // The field copies its label once, so rebuild it
+                          // when amounts are hidden or shown.
+                          key: ValueKey((
+                            selectedAccountId,
+                            ref.watch(privacyModeProvider),
+                          )),
                           initialValue: selectedAccountId,
                           isExpanded: true,
                           decoration: const InputDecoration(

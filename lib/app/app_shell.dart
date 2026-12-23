@@ -524,6 +524,10 @@ class _FadeIndexedStack extends StatefulWidget {
 
 class _FadeIndexedStackState extends State<_FadeIndexedStack>
     with SingleTickerProviderStateMixin {
+  /// Pages are built the first time they are opened and kept afterwards,
+  /// so signing in only builds the start page instead of all of them.
+  late final _visited = <int>{widget.index};
+
   late final AnimationController _fade = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 180),
@@ -533,7 +537,10 @@ class _FadeIndexedStackState extends State<_FadeIndexedStack>
   @override
   void didUpdateWidget(_FadeIndexedStack oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.index != widget.index) _fade.forward(from: 0);
+    if (oldWidget.index != widget.index) {
+      _visited.add(widget.index);
+      _fade.forward(from: 0);
+    }
   }
 
   @override
@@ -545,7 +552,13 @@ class _FadeIndexedStackState extends State<_FadeIndexedStack>
   @override
   Widget build(BuildContext context) => FadeTransition(
     opacity: CurvedAnimation(parent: _fade, curve: Curves.easeOut),
-    child: IndexedStack(index: widget.index, children: widget.children),
+    child: IndexedStack(
+      index: widget.index,
+      children: [
+        for (final (index, child) in widget.children.indexed)
+          _visited.contains(index) ? child : const SizedBox.shrink(),
+      ],
+    ),
   );
 }
 
