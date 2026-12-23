@@ -921,6 +921,8 @@ class _AnnualDividendChart extends StatelessWidget {
           ),
           barTouchData: BarTouchData(
             touchTooltipData: BarTouchTooltipData(
+              fitInsideHorizontally: true,
+              fitInsideVertically: true,
               getTooltipColor: (_) => chartTooltipColor(context),
               getTooltipItem: (group, groupIndex, rod, rodIndex) => BarTooltipItem(
                 '${monthNames[group.x]}\n${money(rod.toY, currency: baseCurrency)}',

@@ -952,6 +952,8 @@ class _CashflowChartState extends State<_CashflowChart> {
                         barTouchData: BarTouchData(
                           enabled: true,
                           touchTooltipData: BarTouchTooltipData(
+                            fitInsideHorizontally: true,
+                            fitInsideVertically: true,
                             getTooltipColor: (_) => chartTooltipColor(context),
                             getTooltipItem: (group, groupIndex, rod, rodIndex) {
                               final date = periods[group.x];

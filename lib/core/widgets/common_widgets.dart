@@ -846,8 +846,11 @@ class ChartReveal extends StatelessWidget {
     duration: const Duration(milliseconds: 700),
     curve: Curves.easeOutCubic,
     child: child,
-    builder: (context, value, child) =>
-        ClipRect(clipper: _RevealClipper(value), child: child),
+    // Once revealed the chart is no longer clipped, so tooltips may reach
+    // past its edges.
+    builder: (context, value, child) => value >= 1
+        ? child!
+        : ClipRect(clipper: _RevealClipper(value), child: child),
   );
 }
 

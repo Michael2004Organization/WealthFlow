@@ -111,6 +111,8 @@ class _MonthlyChartState extends State<_MonthlyChart> {
                           barTouchData: BarTouchData(
                             enabled: true,
                             touchTooltipData: BarTouchTooltipData(
+                              fitInsideHorizontally: true,
+                              fitInsideVertically: true,
                               getTooltipColor: (_) =>
                                   chartTooltipColor(context),
                               getTooltipItem:
