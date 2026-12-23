@@ -1,3 +1,4 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wealthflow_core/database/app_database.dart';
@@ -6,18 +7,35 @@ import 'package:wealthflow_core/finance/amount_input.dart';
 
 import '../../app/app_theme.dart';
 import '../../core/providers.dart';
+import '../../core/widgets/bento.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/save_feedback.dart';
 
 enum _Split { classes, countries, currencies }
 
+/// "26,7 T€" in the middle of the ring; hidden amounts stay hidden.
+String _short(double value) {
+  if (hideAmounts || value.abs() < 10000) return money(value);
+  final (amount, unit) = value.abs() >= 1e6
+      ? (value / 1e6, ' Mio. €')
+      : (value / 1e3, ' T€');
+  return '${amount.toStringAsFixed(1).replaceAll('.', ',')}$unit';
+}
+
 /// Wealth split by asset class, country or currency as one bar, with
 /// targets and how much to buy to reach them.
 class AllocationCard extends ConsumerStatefulWidget {
-  const AllocationCard({this.includeAccounts = true, super.key});
+  const AllocationCard({
+    this.includeAccounts = true,
+    this.compact = false,
+    super.key,
+  });
 
   /// The depot page leaves household accounts out.
   final bool includeAccounts;
+
+  /// Ring chart in a narrow tile, as beside the depot positions.
+  final bool compact;
 
   @override
   ConsumerState<AllocationCard> createState() => _AllocationCardState();
@@ -91,6 +109,7 @@ class _AllocationCardState extends ConsumerState<AllocationCard> {
       colors.muted,
     ];
     Color colorOf(int index) => palette[index % palette.length];
+    if (widget.compact) return _compact(slices, targets, colorOf);
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 14, 12, 14),
@@ -218,6 +237,120 @@ class _AllocationCardState extends ConsumerState<AllocationCard> {
               ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _compact(
+    List<AllocationSlice> slices,
+    Map<String, double> targets,
+    Color Function(int) colorOf,
+  ) {
+    final colors = WealthColors.of(context);
+    final total = slices.fold<double>(0, (sum, slice) => sum + slice.value);
+    return BentoCard(
+      title: 'Aufteilung',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SegmentedButton<_Split>(
+            showSelectedIcon: false,
+            style: const ButtonStyle(visualDensity: VisualDensity.compact),
+            segments: const [
+              ButtonSegment(value: _Split.classes, label: Text('Klassen')),
+              ButtonSegment(value: _Split.countries, label: Text('Länder')),
+              ButtonSegment(value: _Split.currencies, label: Text('Währung')),
+            ],
+            selected: {_split},
+            onSelectionChanged: (value) => setState(() => _split = value.first),
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            height: 170,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                PieChart(
+                  PieChartData(
+                    centerSpaceRadius: 56,
+                    sectionsSpace: 2,
+                    startDegreeOffset: -90,
+                    pieTouchData: PieTouchData(enabled: false),
+                    sections: [
+                      for (final (index, slice) in slices.indexed)
+                        if (slice.share > 0)
+                          PieChartSectionData(
+                            value: slice.value,
+                            color: colorOf(index),
+                            radius: 20,
+                            showTitle: false,
+                          ),
+                    ],
+                  ),
+                ),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _short(total),
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      'gesamt',
+                      style: TextStyle(fontSize: 12, color: colors.muted),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          for (final (index, slice) in slices.indexed)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  Container(
+                    width: 9,
+                    height: 9,
+                    decoration: BoxDecoration(
+                      color: colorOf(index),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      slice.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Tooltip(
+                    message: money(slice.value),
+                    child: Text(
+                      _percent(slice.share),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (_split == _Split.classes)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => _editTargets(slices),
+                icon: const Icon(Icons.flag_outlined, size: 18),
+                label: Text(
+                  targets.isEmpty ? 'Ziele festlegen' : 'Ziele ändern',
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

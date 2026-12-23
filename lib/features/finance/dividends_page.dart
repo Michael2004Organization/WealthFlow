@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:drift/drift.dart' show Value;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
@@ -15,6 +17,8 @@ import 'package:wealthflow_core/finance/sale_tax.dart';
 
 import '../../app/app_theme.dart';
 import '../../core/providers.dart';
+import '../../core/category_style.dart';
+import '../../core/widgets/bento.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/save_feedback.dart';
 import 'dividend_prompt.dart';
@@ -160,202 +164,104 @@ class _DividendsPageState extends ConsumerState<DividendsPage> {
                 children: [
                   PageHeader(
                     title: 'Dividenden',
-                    actionBelow: true,
+                    titleSingleLine: true,
                     action: Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
+                      spacing: 8,
+                      runSpacing: 8,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Card(
-                          margin: EdgeInsets.zero,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                tooltip: 'Vorheriges Jahr',
-                                onPressed: () =>
-                                    setState(() => _selectedYear--),
-                                icon: const Icon(Icons.chevron_left_rounded),
-                              ),
-                              Text(
-                                '$_selectedYear',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: 'Nächstes Jahr',
-                                onPressed: _selectedYear >= current.year
-                                    ? null
-                                    : () => setState(() => _selectedYear++),
-                                icon: const Icon(Icons.chevron_right_rounded),
-                              ),
-                              if (_selectedYear != current.year)
-                                IconButton(
-                                  tooltip: 'Aktuelles Jahr',
-                                  onPressed: () => setState(
-                                    () => _selectedYear = current.year,
-                                  ),
-                                  icon: const Icon(Icons.today_rounded),
-                                ),
-                            ],
+                        if (portfolioAccounts.length > 1)
+                          FilterPill<String>(
+                            label: 'Konto',
+                            icon: Icons.account_balance_rounded,
+                            value: selectedAccountId,
+                            options: {
+                              _allDividendAccounts: 'Alle',
+                              for (final account in portfolioAccounts)
+                                account.id: account.label,
+                            },
+                            onSelected: (value) => setState(() {
+                              _selectedAccountId = value;
+                              ref
+                                      .read(
+                                        _dividendInvestmentFilterProvider
+                                            .notifier,
+                                      )
+                                      .state =
+                                  _allDividendInvestments;
+                            }),
                           ),
-                        ),
-                        // Phones get one row with the year; the rest folds away.
-                        _FilterOptions(
-                          summary: [
-                            selectedAccountId == _allDividendAccounts
-                                ? 'Alle Konten'
-                                : portfolioAccounts
-                                          .where(
-                                            (a) => a.id == selectedAccountId,
-                                          )
-                                          .firstOrNull
-                                          ?.label ??
-                                      'Konto',
-                            selectedId == _allDividendInvestments
-                                ? 'alle Aktien'
-                                : dividendItems
-                                          .where((i) => i.id == selectedId)
-                                          .firstOrNull
-                                          ?.name ??
-                                      'eine Aktie',
-                          ].join(' · '),
-                          children: [
-                            FilterChip(
-                              avatar: const Icon(Icons.bolt_rounded, size: 18),
-                              label: const Text('Automatisch buchen'),
-                              tooltip:
-                                  'Dividenden mit bekanntem Zahltag ohne '
-                                  'Nachfrage als Buchung übernehmen',
-                              selected:
+                        if (dividendItems.isNotEmpty)
+                          FilterPill<String>(
+                            label: 'Aktie',
+                            value: selectedId ?? _allDividendInvestments,
+                            options: {
+                              _allDividendInvestments: 'Alle',
+                              for (final item in dividendItems)
+                                item.id: item.name,
+                            },
+                            onSelected: (value) =>
+                                ref
+                                        .read(
+                                          _dividendInvestmentFilterProvider
+                                              .notifier,
+                                        )
+                                        .state =
+                                    value,
+                          ),
+                        PopupMenuButton<String>(
+                          tooltip: 'Weitere Aktionen',
+                          icon: const Icon(Icons.more_vert_rounded),
+                          onSelected: (value) => switch (value) {
+                            'auto' => setDividendAutoBook(
+                              ref,
+                              !(ref
+                                      .read(dividendAutoBookProvider)
+                                      .valueOrNull ??
+                                  false),
+                            ),
+                            'yearEnd' => setState(
+                              () =>
+                                  _projectTaxToYearEnd = !_projectTaxToYearEnd,
+                            ),
+                            _ => openFinance(ref, 1),
+                          },
+                          itemBuilder: (_) => [
+                            CheckedPopupMenuItem(
+                              value: 'auto',
+                              checked:
                                   ref
                                       .watch(dividendAutoBookProvider)
                                       .valueOrNull ??
                                   false,
-                              onSelected: (value) =>
-                                  setDividendAutoBook(ref, value),
+                              child: const Text('Automatisch buchen'),
                             ),
-                            SizedBox(
-                              width: 290,
-                              child: SearchableDropdownButtonFormField<String>(
-                                key: ValueKey(selectedAccountId),
-                                initialValue: selectedAccountId,
-                                isExpanded: true,
-                                decoration: const InputDecoration(
-                                  labelText: 'Portfolio-Konto',
-                                  prefixIcon: Icon(
-                                    Icons.account_balance_rounded,
-                                  ),
-                                ),
-                                items: [
-                                  const DropdownMenuItem(
-                                    value: _allDividendAccounts,
-                                    child: Text('Alle Portfolio-Konten'),
-                                  ),
-                                  ...portfolioAccounts.map(
-                                    (account) => DropdownMenuItem(
-                                      value: account.id,
-                                      child: Text(
-                                        '${account.label} · ${account.currency}',
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                                onChanged: (value) => setState(() {
-                                  _selectedAccountId =
-                                      value ?? _allDividendAccounts;
-                                  ref
-                                          .read(
-                                            _dividendInvestmentFilterProvider
-                                                .notifier,
-                                          )
-                                          .state =
-                                      _allDividendInvestments;
-                                }),
-                              ),
-                            ),
-                            if (dividendItems.isNotEmpty)
-                              SizedBox(
-                                width: 290,
-                                child: SearchableDropdownButtonFormField<String>(
-                                  key: ValueKey(selectedId),
-                                  initialValue: selectedId,
-                                  isExpanded: true,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Aktienansicht',
-                                    prefixIcon: Icon(Icons.filter_alt_rounded),
-                                  ),
-                                  items: [
-                                    const DropdownMenuItem(
-                                      value: _allDividendInvestments,
-                                      child: Text('Alle Aktien'),
-                                    ),
-                                    ...dividendItems.map(
-                                      (item) => DropdownMenuItem(
-                                        value: item.id,
-                                        child: Text(
-                                          item.name,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                  onChanged: (value) =>
-                                      ref
-                                              .read(
-                                                _dividendInvestmentFilterProvider
-                                                    .notifier,
-                                              )
-                                              .state =
-                                          value,
-                                ),
-                              ),
                             if (_selectedYear == current.year)
-                              FilterChip(
-                                selected: _projectTaxToYearEnd,
-                                avatar: const Icon(
-                                  Icons.event_available_rounded,
-                                ),
-                                label: Text(
-                                  _projectTaxToYearEnd
-                                      ? 'Freistellung: Jahresende'
-                                      : 'Freistellung: heute',
-                                ),
-                                onSelected: (value) => setState(
-                                  () => _projectTaxToYearEnd = value,
+                              CheckedPopupMenuItem(
+                                value: 'yearEnd',
+                                checked: _projectTaxToYearEnd,
+                                child: const Text(
+                                  'Freistellung bis Jahresende rechnen',
                                 ),
                               ),
-                            FilledButton.icon(
-                              onPressed: () => openFinance(ref, 1),
-                              icon: const Icon(Icons.edit_rounded),
-                              label: const Text('Positionen verwalten'),
+                            const PopupMenuItem(
+                              value: 'positions',
+                              child: ListTile(
+                                leading: Icon(Icons.edit_rounded),
+                                title: Text('Positionen verwalten'),
+                              ),
                             ),
                           ],
                         ),
                       ],
                     ),
                   ),
-                  if (dividendItems.isNotEmpty)
-                    _DividendHero(
+                  if (dividendItems.isEmpty) ...[
+                    _YearSwitcher(
                       year: _selectedYear,
-                      yearly: yearly,
-                      projection: projection,
-                      baseCurrency: baseCurrency,
-                      taxPaid: taxYear.taxPaid,
-                      allowanceRemaining: taxYear.allowanceRemaining,
-                      onTaxTap: () => _showDividendTaxInfo(
-                        context,
-                        taxYear,
-                        projection,
-                        sales,
-                        _selectedYear,
-                        taxThrough,
-                      ),
+                      onChanged: (year) => setState(() => _selectedYear = year),
                     ),
-                  const SizedBox(height: 16),
-                  if (dividendItems.isEmpty)
+                    const SizedBox(height: 12),
                     SizedBox(
                       height: 360,
                       child: EmptyState(
@@ -369,83 +275,105 @@ class _DividendsPageState extends ConsumerState<DividendsPage> {
                           label: const Text('Position bearbeiten'),
                         ),
                       ),
-                    )
-                  else
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Nach Unternehmen',
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w700),
-                            ),
-                            const SizedBox(height: 4),
-                            for (final item in visibleItems)
-                              ListTile(
-                                contentPadding: EdgeInsets.zero,
-                                onTap: () => showInvestmentEditor(
-                                  context,
-                                  ref,
-                                  investment: item,
+                    ),
+                  ] else ...[
+                    _DividendOverview(
+                      year: _selectedYear,
+                      onYearChanged: (year) =>
+                          setState(() => _selectedYear = year),
+                      yearly: yearly,
+                      projection: projection,
+                      baseCurrency: baseCurrency,
+                      taxYear: taxYear,
+                      taxToYearEnd:
+                          _projectTaxToYearEnd || _selectedYear != current.year,
+                      cost: visibleItems.fold<double>(
+                        0,
+                        (sum, item) =>
+                            sum +
+                            ref
+                                .watch(currencyConverterProvider)
+                                .toBase(
+                                  item.quantity * item.purchasePrice +
+                                      item.fees,
+                                  item.instrumentCurrency.isEmpty
+                                      ? baseCurrency
+                                      : item.instrumentCurrency,
                                 ),
-                                leading: IconTile(
-                                  size: 40,
-                                  label:
-                                      (item.symbol.isEmpty
-                                              ? item.name
-                                              : item.symbol)
-                                          .substring(
-                                            0,
-                                            (item.symbol.isEmpty
-                                                    ? item.name
-                                                    : item.symbol)
-                                                .length
-                                                .clamp(1, 4),
-                                          )
-                                          .toUpperCase(),
-                                ),
-                                title: Text(
-                                  item.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                subtitle: Text(
-                                  '${item.dividendFrequency} · '
-                                  '${_perShareSummary(item, schedules)} je Stück',
-                                ),
-                                trailing: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    Text(
-                                      money(
-                                        _annualDividend(projection, item.id),
-                                        currency: baseCurrency,
-                                      ),
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    Text(
-                                      '${money(_annualDividend(projection, item.id) / 12, currency: baseCurrency)}/Monat',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: WealthColors.of(context).muted,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                          ],
-                        ),
+                      ),
+                      onTaxTap: () => _showDividendTaxInfo(
+                        context,
+                        taxYear,
+                        projection,
+                        sales,
+                        _selectedYear,
+                        taxThrough,
                       ),
                     ),
+                    const SizedBox(height: 14),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final chart = BentoCard(
+                          title: 'Monatlich · netto',
+                          child: SizedBox(
+                            height: constraints.maxWidth >= 900 ? 280 : 200,
+                            child: _AnnualDividendChart(
+                              investment: null,
+                              projection: projection,
+                              baseCurrency: baseCurrency,
+                              goal: ref.watch(dividendGoalProvider).valueOrNull,
+                              highlightMonth: _selectedYear == current.year
+                                  ? current.month
+                                  : null,
+                            ),
+                          ),
+                        );
+                        final companies = BentoCard(
+                          title: 'Nach Unternehmen',
+                          flush: true,
+                          child: Column(
+                            children: [
+                              for (final (index, item)
+                                  in visibleItems.indexed) ...[
+                                if (index > 0)
+                                  const Divider(height: 1, indent: 72),
+                                _CompanyRow(
+                                  item: item,
+                                  annual: _annualDividend(projection, item.id),
+                                  share: yearly <= 0
+                                      ? 0
+                                      : _annualDividend(projection, item.id) /
+                                            yearly,
+                                  baseCurrency: baseCurrency,
+                                  subtitle:
+                                      '${item.dividendFrequency} · '
+                                      '${_perShareSummary(item, schedules)} je Stück',
+                                ),
+                              ],
+                            ],
+                          ),
+                        );
+                        if (constraints.maxWidth < 900) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              chart,
+                              const SizedBox(height: 12),
+                              companies,
+                            ],
+                          );
+                        }
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(flex: 2, child: chart),
+                            const SizedBox(width: 14),
+                            Expanded(child: companies),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
                   if (dividendItems.isNotEmpty) ...[
                     const SizedBox(height: 16),
                     _DividendCalendar(
@@ -455,13 +383,6 @@ class _DividendsPageState extends ConsumerState<DividendsPage> {
                       baseCurrency: baseCurrency,
                       selectedInvestmentId: selectedId,
                       year: _selectedYear,
-                      onSelected: (value) =>
-                          ref
-                                  .read(
-                                    _dividendInvestmentFilterProvider.notifier,
-                                  )
-                                  .state =
-                              value,
                     ),
                   ],
                 ],
@@ -674,7 +595,6 @@ class _DividendCalendar extends ConsumerWidget {
     required this.baseCurrency,
     required this.selectedInvestmentId,
     required this.year,
-    required this.onSelected,
   });
 
   final List<Investment> investments;
@@ -683,7 +603,6 @@ class _DividendCalendar extends ConsumerWidget {
   final String baseCurrency;
   final String? selectedInvestmentId;
   final int year;
-  final ValueChanged<String?> onSelected;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -715,7 +634,7 @@ class _DividendCalendar extends ConsumerWidget {
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Text(
-                'Dividendenkalender Januar bis Dezember',
+                'Kalender Januar bis Dezember',
                 maxLines: 1,
                 softWrap: false,
                 style: Theme.of(
@@ -729,33 +648,6 @@ class _DividendCalendar extends ConsumerWidget {
               runSpacing: 12,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                SizedBox(
-                  width: (MediaQuery.sizeOf(context).width - 112).clamp(
-                    200.0,
-                    300.0,
-                  ),
-                  child: SearchableDropdownButtonFormField<String>(
-                    key: ValueKey(selectedId),
-                    initialValue: selectedId,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Aktienansicht',
-                    ),
-                    items: [
-                      const DropdownMenuItem(
-                        value: _allDividendInvestments,
-                        child: Text('Alle Aktien'),
-                      ),
-                      ...investments.map(
-                        (item) => DropdownMenuItem(
-                          value: item.id,
-                          child: Text(item.name),
-                        ),
-                      ),
-                    ],
-                    onChanged: onSelected,
-                  ),
-                ),
                 FilledButton.icon(
                   onPressed: selected == null
                       ? null
@@ -770,6 +662,14 @@ class _DividendCalendar extends ConsumerWidget {
                   icon: const Icon(Icons.edit_calendar_rounded),
                   label: const Text('Schnellerfassung'),
                 ),
+                if (selected == null)
+                  Text(
+                    'Oben eine Aktie wählen, um ihre Termine zu erfassen.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: WealthColors.of(context).muted,
+                    ),
+                  ),
               ],
             ),
             const SizedBox(height: 16),
@@ -859,11 +759,19 @@ class _AnnualDividendChart extends StatelessWidget {
     required this.investment,
     required this.projection,
     required this.baseCurrency,
+    this.goal,
+    this.highlightMonth,
   });
 
   final Investment? investment;
   final List<ProjectedDividend> projection;
   final String baseCurrency;
+
+  /// Monthly goal, drawn as a dashed line.
+  final double? goal;
+
+  /// 1–12: this month's bar in full colour, the others lighter.
+  final int? highlightMonth;
 
   @override
   Widget build(BuildContext context) {
@@ -882,10 +790,35 @@ class _AnnualDividendChart extends StatelessWidget {
       0,
       (max, value) => value > max ? value : max,
     );
+    final top = math.max(maximum, goal ?? 0);
+    final primary = Theme.of(context).colorScheme.primary;
     return ChartReveal(
       child: BarChart(
         BarChartData(
-          maxY: maximum <= 0 ? 1 : maximum * 1.2,
+          maxY: top <= 0 ? 1 : top * 1.2,
+          extraLinesData: ExtraLinesData(
+            horizontalLines: [
+              if (goal != null && goal! > 0)
+                HorizontalLine(
+                  y: goal!,
+                  color: WealthColors.of(context).warning,
+                  strokeWidth: 2,
+                  dashArray: const [6, 5],
+                  label: HorizontalLineLabel(
+                    show: true,
+                    alignment: Alignment.topLeft,
+                    padding: const EdgeInsets.only(left: 4, bottom: 2),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: WealthColors.of(context).warning,
+                    ),
+                    labelResolver: (_) =>
+                        'Ziel ${money(goal!, currency: baseCurrency)}',
+                  ),
+                ),
+            ],
+          ),
           borderData: FlBorderData(show: false),
           gridData: FlGridData(
             drawVerticalLine: false,
@@ -941,7 +874,9 @@ class _AnnualDividendChart extends StatelessWidget {
                     borderRadius: const BorderRadius.vertical(
                       top: Radius.circular(6),
                     ),
-                    color: Theme.of(context).colorScheme.primary,
+                    color: highlightMonth == null || highlightMonth == index + 1
+                        ? primary
+                        : primary.withValues(alpha: .4),
                   ),
                 ],
               ),
@@ -1046,90 +981,62 @@ class _DividendMonthCard extends StatelessWidget {
   }
 }
 
-class _DividendHero extends StatelessWidget {
-  const _DividendHero({
+/// "‹ 2026 ›": switches the year shown.
+class _YearSwitcher extends StatelessWidget {
+  const _YearSwitcher({
     required this.year,
-    required this.yearly,
-    required this.projection,
-    required this.baseCurrency,
-    required this.taxPaid,
-    required this.allowanceRemaining,
-    required this.onTaxTap,
+    required this.onChanged,
+    this.onHero = false,
   });
 
   final int year;
-  final double yearly;
-  final List<ProjectedDividend> projection;
-  final String baseCurrency;
-  final double taxPaid;
-  final double allowanceRemaining;
-  final VoidCallback onTaxTap;
+  final ValueChanged<int> onChanged;
+  final bool onHero;
 
   @override
   Widget build(BuildContext context) {
-    final colors = WealthColors.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final now = DateTime.now().year;
+    final color = onHero ? Colors.white : null;
+    final box = BoxDecoration(
+      color: onHero
+          ? Colors.white.withValues(alpha: .16)
+          : Theme.of(context).colorScheme.surface,
+      borderRadius: BorderRadius.circular(99),
+      border: onHero
+          ? null
+          : Border.all(color: WealthColors.of(context).border),
+    );
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: DecoratedBox(
+        decoration: box,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Eyebrow('Dividenden $year · nach Steuern'),
-            const SizedBox(height: 6),
-            Text(
-              money(yearly, currency: baseCurrency),
-              style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                fontWeight: FontWeight.w800,
-                fontSize: 34,
-                letterSpacing: -.5,
-              ),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: 'Vorheriges Jahr',
+              color: color,
+              onPressed: () => onChanged(year - 1),
+              icon: const Icon(Icons.chevron_left_rounded),
             ),
-            const SizedBox(height: 2),
-            Text(
-              '≈ ${money(yearly / 12, currency: baseCurrency)} pro Monat',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: colors.income,
-              ),
-            ),
-            const SizedBox(height: 12),
-            _DividendGoal(monthly: yearly / 12, currency: baseCurrency),
-            const SizedBox(height: 16),
-            SizedBox(
-              height: 200,
-              child: _AnnualDividendChart(
-                investment: null,
-                projection: projection,
-                baseCurrency: baseCurrency,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Divider(height: 1, color: colors.border),
-            InkWell(
-              borderRadius: BorderRadius.circular(AppTheme.radiusControl),
-              onTap: onTaxTap,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Wrap(
-                  spacing: 28,
-                  runSpacing: 10,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    _CompactTaxMetric(
-                      label: 'Steuern',
-                      value: money(taxPaid),
-                      icon: Icons.receipt_long_outlined,
-                    ),
-                    _CompactTaxMetric(
-                      label: 'Freistellung frei',
-                      value: money(allowanceRemaining),
-                      icon: Icons.shield_outlined,
-                    ),
-                    Icon(Icons.chevron_right_rounded, color: colors.muted),
-                  ],
+            GestureDetector(
+              onTap: year == now ? null : () => onChanged(now),
+              child: Tooltip(
+                message: year == now ? '' : 'Zum aktuellen Jahr',
+                child: Text(
+                  '$year',
+                  style: TextStyle(fontWeight: FontWeight.w800, color: color),
                 ),
               ),
+            ),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: 'Nächstes Jahr',
+              color: color,
+              disabledColor: onHero ? Colors.white38 : null,
+              onPressed: year >= now ? null : () => onChanged(year + 1),
+              icon: const Icon(Icons.chevron_right_rounded),
             ),
           ],
         ),
@@ -1138,35 +1045,182 @@ class _DividendHero extends StatelessWidget {
   }
 }
 
-/// Filters and options of the dividends page. On phones they fold into one
-/// line with a summary, so the figures come first.
-class _FilterOptions extends StatelessWidget {
-  const _FilterOptions({required this.summary, required this.children});
+/// The year in tiles: total after tax and goal in the main tile, next
+/// payment, yield, tax and allowance beside it.
+class _DividendOverview extends StatelessWidget {
+  const _DividendOverview({
+    required this.year,
+    required this.onYearChanged,
+    required this.yearly,
+    required this.projection,
+    required this.baseCurrency,
+    required this.taxYear,
+    required this.taxToYearEnd,
+    required this.cost,
+    required this.onTaxTap,
+  });
 
-  final String summary;
-  final List<Widget> children;
+  final int year;
+  final ValueChanged<int> onYearChanged;
+  final double yearly;
+  final List<ProjectedDividend> projection;
+  final String baseCurrency;
+  final PortfolioTaxSummary taxYear;
+  final bool taxToYearEnd;
+  final double cost;
+  final VoidCallback onTaxTap;
 
   @override
   Widget build(BuildContext context) {
-    final options = Wrap(
-      spacing: 10,
-      runSpacing: 10,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: children,
-    );
-    if (MediaQuery.sizeOf(context).width >= 600) return options;
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Theme(
-        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-        child: ExpansionTile(
-          leading: const Icon(Icons.tune_rounded),
-          title: const Text('Filter & Optionen'),
-          subtitle: Text(summary, maxLines: 1, overflow: TextOverflow.ellipsis),
-          childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-          expandedAlignment: Alignment.centerLeft,
-          children: [options],
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final upcoming =
+        projection.where((payment) => !payment.date.isBefore(today)).toList()
+          ..sort((a, b) => a.date.compareTo(b.date));
+    final next = upcoming.firstOrNull;
+    final byMonth = <int, double>{};
+    for (final payment in projection) {
+      byMonth.update(
+        payment.month,
+        (sum) => sum + payment.tax.net,
+        ifAbsent: () => payment.tax.net,
+      );
+    }
+    final best = byMonth.entries.isEmpty
+        ? null
+        : byMonth.entries.reduce((a, b) => b.value > a.value ? b : a);
+    final allowance = taxYear.allowance;
+    return HeroWithStats(
+      hero: HeroTile(
+        label: 'Dividenden $year · netto',
+        value: money(yearly, currency: baseCurrency),
+        trailing: _YearSwitcher(
+          year: year,
+          onChanged: onYearChanged,
+          onHero: true,
         ),
+        children: [
+          HeroNote(
+            '≈ ${money(yearly / 12, currency: baseCurrency)} pro Monat · '
+            '${money(taxYear.taxPaid)} Steuern',
+          ),
+          const SizedBox(height: 16),
+          _DividendGoal(
+            monthly: yearly / 12,
+            currency: baseCurrency,
+            onHero: true,
+          ),
+        ],
+      ),
+      stats: [
+        if (next != null)
+          StatTile(
+            label: 'Nächste Zahlung',
+            value: money(next.tax.net, currency: baseCurrency),
+            sub:
+                '${next.investment.name} · '
+                '${next.paymentDateKnown ? DateFormat('d. MMM', 'de_DE').format(next.date) : monthNames[next.month - 1]}',
+            tone: BentoTone.sky,
+          )
+        else
+          StatTile(
+            label: 'Stärkster Monat',
+            value: best == null
+                ? '–'
+                : money(best.value, currency: baseCurrency),
+            sub: best == null ? null : monthNames[best.key - 1],
+            tone: BentoTone.sky,
+          ),
+        StatTile(
+          label: 'Rendite auf Einstand',
+          value: cost <= 0
+              ? '–'
+              : '${(yearly / cost * 100).toStringAsFixed(1).replaceAll('.', ',')} %',
+          sub: 'netto aufs eingesetzte Geld',
+          tooltip: 'Dividenden nach Steuern geteilt durch den Kaufpreis.',
+        ),
+        StatTile(
+          label: 'Steuern $year',
+          value: money(taxYear.taxPaid),
+          sub: taxToYearEnd ? 'bis Jahresende' : 'bis heute',
+          onTap: onTaxTap,
+        ),
+        StatTile(
+          label: 'Freistellung',
+          value: '${money(taxYear.allowanceRemaining)} frei',
+          sub:
+              '${money(taxYear.allowanceUsed)} von ${money(allowance)} genutzt',
+          progress: allowance <= 0 ? 0 : taxYear.allowanceUsed / allowance,
+          tone: BentoTone.peach,
+          onTap: onTaxTap,
+        ),
+      ],
+    );
+  }
+}
+
+/// One company in "Nach Unternehmen": yearly amount and its share.
+class _CompanyRow extends ConsumerWidget {
+  const _CompanyRow({
+    required this.item,
+    required this.annual,
+    required this.share,
+    required this.baseCurrency,
+    required this.subtitle,
+  });
+
+  final Investment item;
+  final double annual;
+  final double share;
+  final String baseCurrency;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final symbol = item.symbol.isEmpty ? item.name : item.symbol;
+    return ListTile(
+      contentPadding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      onTap: () => showInvestmentEditor(context, ref, investment: item),
+      leading: IconTile(
+        size: 40,
+        background: CategoryStyle.color(context, item.name),
+        foreground: Colors.white,
+        label: symbol.substring(0, symbol.length.clamp(1, 4)).toUpperCase(),
+      ),
+      title: Text(
+        item.name,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '$subtitle · ${(share * 100).round()} %',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 6),
+          ShareBar(share: share),
+        ],
+      ),
+      trailing: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text(
+            money(annual, currency: baseCurrency),
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          ),
+          Text(
+            '${money(annual / 12, currency: baseCurrency)}/Monat',
+            style: TextStyle(
+              fontSize: 12,
+              color: WealthColors.of(context).muted,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1174,21 +1228,35 @@ class _FilterOptions extends StatelessWidget {
 
 /// "13,56 € von 100 € im Monat": progress towards the user's dividend goal.
 class _DividendGoal extends ConsumerWidget {
-  const _DividendGoal({required this.monthly, required this.currency});
+  const _DividendGoal({
+    required this.monthly,
+    required this.currency,
+    this.onHero = false,
+  });
 
   final double monthly;
   final String currency;
 
+  /// White on the petrol main tile.
+  final bool onHero;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = WealthColors.of(context);
+    final accent = onHero ? Colors.white : colors.income;
     final goal = ref.watch(dividendGoalProvider).valueOrNull;
     if (goal == null) {
-      return TextButton.icon(
-        style: TextButton.styleFrom(padding: EdgeInsets.zero),
-        onPressed: () => _editGoal(context, ref, null),
-        icon: const Icon(Icons.flag_outlined, size: 18),
-        label: const Text('Monatsziel für Dividenden festlegen'),
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          style: TextButton.styleFrom(
+            padding: EdgeInsets.zero,
+            foregroundColor: onHero ? Colors.white : null,
+          ),
+          onPressed: () => _editGoal(context, ref, null),
+          icon: const Icon(Icons.flag_outlined, size: 18),
+          label: const Text('Monatsziel für Dividenden festlegen'),
+        ),
       );
     }
     final progress = (monthly / goal).clamp(0.0, 1.0);
@@ -1206,7 +1274,7 @@ class _DividendGoal extends ConsumerWidget {
                 Icon(
                   reached ? Icons.emoji_events_outlined : Icons.flag_outlined,
                   size: 18,
-                  color: colors.income,
+                  color: accent,
                 ),
                 const SizedBox(width: 6),
                 Expanded(
@@ -1222,10 +1290,7 @@ class _DividendGoal extends ConsumerWidget {
                 ),
                 Text(
                   '${(monthly / goal * 100).round()} %',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: colors.income,
-                  ),
+                  style: TextStyle(fontWeight: FontWeight.w700, color: accent),
                 ),
               ],
             ),
@@ -1235,8 +1300,10 @@ class _DividendGoal extends ConsumerWidget {
               child: LinearProgressIndicator(
                 value: progress,
                 minHeight: 8,
-                color: colors.income,
-                backgroundColor: colors.incomeSoft,
+                color: accent,
+                backgroundColor: onHero
+                    ? Colors.white.withValues(alpha: .2)
+                    : colors.incomeSoft,
               ),
             ),
           ],
