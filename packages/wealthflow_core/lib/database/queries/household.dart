@@ -40,6 +40,19 @@ extension HouseholdQueries on AppDatabase {
     _schedulePersist(userId);
   }
 
+  /// Brings back a row removed with [deleteReminder] (undo).
+  Future<void> restoreReminder(String id, String userId) async {
+    await (update(
+      reminders,
+    )..where((row) => row.id.equals(id) & row.userId.equals(userId))).write(
+      RemindersCompanion(
+        deletedAt: const Value(null),
+        updatedAt: Value(DateTime.now().toUtc()),
+      ),
+    );
+    _schedulePersist(userId);
+  }
+
   Future<void> saveMasterDatum(MasterDataCompanion value) async {
     await into(masterData).insert(value, mode: InsertMode.insertOrIgnore);
     _schedulePersist(value.userId.value);

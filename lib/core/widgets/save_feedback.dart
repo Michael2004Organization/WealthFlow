@@ -52,3 +52,22 @@ String saveErrorMessage(Object error, String failure) {
       ? '$failure. Bitte erneut versuchen.'
       : '$failure: ${reason.trim()}';
 }
+
+/// Tells the user that something was deleted and offers to bring it back.
+///
+/// Take [messenger] before the awaited delete, so the snack bar still shows
+/// when the deleted item's widget is gone.
+void showDeletedWithUndo(
+  ScaffoldMessengerState? messenger,
+  String message,
+  Future<void> Function() undo,
+) {
+  messenger
+    ?..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(message),
+        action: SnackBarAction(label: 'Rückgängig', onPressed: undo),
+      ),
+    );
+}

@@ -229,12 +229,21 @@ class _GoalCard extends ConsumerWidget {
       return;
     }
     if (!context.mounted) return;
-    await saveWithFeedback(
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final database = ref.read(databaseProvider);
+    final deleted = await saveWithFeedback(
       context,
-      () => ref.read(databaseProvider).deleteSavingsGoal(goal.id, goal.userId),
+      () => database.deleteSavingsGoal(goal.id, goal.userId),
       failure: 'Löschen fehlgeschlagen',
       source: 'Sparziel löschen',
     );
+    if (deleted) {
+      showDeletedWithUndo(
+        messenger,
+        'Sparziel gelöscht',
+        () => database.restoreSavingsGoal(goal.id, goal.userId),
+      );
+    }
   }
 }
 

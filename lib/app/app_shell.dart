@@ -72,6 +72,22 @@ class AppShell extends ConsumerWidget {
             showSearchOverlay(context, ref),
         const SingleActivator(LogicalKeyboardKey.keyN, control: true): () =>
             startNewBooking(context, ref),
+        // Strg+1 … Strg+7 open the sections in the order of the sidebar.
+        for (final (index, key) in const [
+          LogicalKeyboardKey.digit1,
+          LogicalKeyboardKey.digit2,
+          LogicalKeyboardKey.digit3,
+          LogicalKeyboardKey.digit4,
+          LogicalKeyboardKey.digit5,
+          LogicalKeyboardKey.digit6,
+          LogicalKeyboardKey.digit7,
+        ].indexed)
+          SingleActivator(key, control: true): () =>
+              selectShellDestination(ref, index),
+        const SingleActivator(LogicalKeyboardKey.f1): () =>
+            showShortcutHelp(context),
+        const SingleActivator(LogicalKeyboardKey.slash, control: true): () =>
+            showShortcutHelp(context),
       },
       child: Focus(
         autofocus: true,
@@ -532,3 +548,44 @@ class _FadeIndexedStackState extends State<_FadeIndexedStack>
     child: IndexedStack(index: widget.index, children: widget.children),
   );
 }
+
+/// Lists the keyboard shortcuts (F1 or Strg+/).
+Future<void> showShortcutHelp(BuildContext context) => showDialog<void>(
+  context: context,
+  builder: (context) => AlertDialog(
+    title: const Text('Tastenkürzel'),
+    content: SizedBox(
+      width: 360,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (keys, action) in const [
+            ('Strg+K', 'Suchen und Befehle'),
+            ('Strg+N', 'Neue Buchung'),
+            ('Strg+1 … 7', 'Bereich öffnen (Cockpit bis Mehr)'),
+            ('Esc', 'Dialog schließen'),
+            ('F1 oder Strg+/', 'Diese Übersicht'),
+          ])
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: SizedBox(
+                width: 120,
+                child: Text(
+                  keys,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+              title: Text(action),
+            ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Schließen'),
+      ),
+    ],
+  ),
+);

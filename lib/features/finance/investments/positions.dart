@@ -124,14 +124,21 @@ class _InvestmentTile extends ConsumerWidget {
                   )) {
                 final userId = ref.read(currentUserIdProvider);
                 if (userId != null && context.mounted) {
-                  await saveWithFeedback(
+                  final messenger = ScaffoldMessenger.maybeOf(context);
+                  final database = ref.read(databaseProvider);
+                  final deleted = await saveWithFeedback(
                     context,
-                    () => ref
-                        .read(databaseProvider)
-                        .deleteInvestment(item.id, userId),
+                    () => database.deleteInvestment(item.id, userId),
                     failure: 'Löschen fehlgeschlagen',
                     source: 'Position löschen',
                   );
+                  if (deleted) {
+                    showDeletedWithUndo(
+                      messenger,
+                      'Position gelöscht',
+                      () => database.restoreInvestment(item.id, userId),
+                    );
+                  }
                 }
               }
             },

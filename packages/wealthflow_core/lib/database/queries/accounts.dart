@@ -334,6 +334,15 @@ extension AccountQueries on AppDatabase {
     await captureNetWorth(userId);
   }
 
+  /// Brings back a row removed with [deleteAccountBalanceHistory] (undo).
+  Future<void> restoreAccountBalanceHistory(String id, String userId) async {
+    await (update(accountBalanceHistories)
+          ..where((row) => row.id.equals(id) & row.userId.equals(userId)))
+        .write(const AccountBalanceHistoriesCompanion(deletedAt: Value(null)));
+    await _refreshBalances(userId);
+    await captureNetWorth(userId);
+  }
+
   Future<void> reorderAccounts(String userId, List<String> accountIds) async {
     await transaction(() async {
       for (final indexed in accountIds.indexed) {

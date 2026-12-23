@@ -70,14 +70,21 @@ class _PhysicalAssetTile extends ConsumerWidget {
                     )) {
                   final userId = ref.read(currentUserIdProvider);
                   if (userId != null && context.mounted) {
-                    await saveWithFeedback(
+                    final messenger = ScaffoldMessenger.maybeOf(context);
+                    final database = ref.read(databaseProvider);
+                    final deleted = await saveWithFeedback(
                       context,
-                      () => ref
-                          .read(databaseProvider)
-                          .deletePhysicalAsset(asset.id, userId),
+                      () => database.deletePhysicalAsset(asset.id, userId),
                       failure: 'Löschen fehlgeschlagen',
                       source: 'Wertgegenstand löschen',
                     );
+                    if (deleted) {
+                      showDeletedWithUndo(
+                        messenger,
+                        'Wertgegenstand gelöscht',
+                        () => database.restorePhysicalAsset(asset.id, userId),
+                      );
+                    }
                   }
                 }
               },

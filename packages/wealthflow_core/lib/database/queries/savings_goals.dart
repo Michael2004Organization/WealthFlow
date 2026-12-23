@@ -32,4 +32,17 @@ extension SavingsGoalQueries on AppDatabase {
     );
     _schedulePersist(userId);
   }
+
+  /// Brings back a row removed with [deleteSavingsGoal] (undo).
+  Future<void> restoreSavingsGoal(String id, String userId) async {
+    await (update(
+      savingsGoals,
+    )..where((row) => row.id.equals(id) & row.userId.equals(userId))).write(
+      SavingsGoalsCompanion(
+        deletedAt: const Value(null),
+        updatedAt: Value(DateTime.now().toUtc()),
+      ),
+    );
+    _schedulePersist(userId);
+  }
 }

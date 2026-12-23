@@ -168,12 +168,21 @@ class _BudgetsPageState extends ConsumerState<BudgetsPage> {
           'bleiben unverändert.',
     );
     if (!confirmed || !mounted) return;
-    await saveWithFeedback(
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final database = ref.read(databaseProvider);
+    final deleted = await saveWithFeedback(
       context,
-      () => ref.read(databaseProvider).deleteCategoryBudget(budget.id, userId),
+      () => database.deleteCategoryBudget(budget.id, userId),
       failure: 'Löschen fehlgeschlagen',
       source: 'Budget löschen',
     );
+    if (deleted) {
+      showDeletedWithUndo(
+        messenger,
+        'Budget gelöscht',
+        () => database.restoreCategoryBudget(budget.id, userId),
+      );
+    }
   }
 }
 

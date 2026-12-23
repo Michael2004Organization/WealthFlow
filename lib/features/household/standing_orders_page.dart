@@ -324,7 +324,8 @@ class _StandingOrderTile extends ConsumerWidget {
     );
     if (!confirmed || !context.mounted) return;
     final database = ref.read(databaseProvider);
-    await saveWithFeedback(
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final done = await saveWithFeedback(
       context,
       () => end
           ? database.endStandingOrder(order.id, userId)
@@ -332,6 +333,13 @@ class _StandingOrderTile extends ConsumerWidget {
       failure: end ? 'Beenden fehlgeschlagen' : 'Löschen fehlgeschlagen',
       source: 'Dauerauftrag',
     );
+    if (done && !end) {
+      showDeletedWithUndo(
+        messenger,
+        'Dauerauftrag gelöscht',
+        () => database.restoreStandingOrder(order.id, userId),
+      );
+    }
   }
 }
 

@@ -682,14 +682,27 @@ Future<void> _showBalanceHistory(
                     if (!confirmed) return;
                     final userId = dialogRef.read(currentUserIdProvider);
                     if (userId != null && context.mounted) {
-                      await saveWithFeedback(
+                      final messenger = ScaffoldMessenger.maybeOf(context);
+                      final database = dialogRef.read(databaseProvider);
+                      final deleted = await saveWithFeedback(
                         context,
-                        () => dialogRef
-                            .read(databaseProvider)
-                            .deleteAccountBalanceHistory(row.id, userId),
+                        () => database.deleteAccountBalanceHistory(
+                          row.id,
+                          userId,
+                        ),
                         failure: 'Löschen fehlgeschlagen',
                         source: 'Kontostand löschen',
                       );
+                      if (deleted) {
+                        showDeletedWithUndo(
+                          messenger,
+                          'Kontostand gelöscht',
+                          () => database.restoreAccountBalanceHistory(
+                            row.id,
+                            userId,
+                          ),
+                        );
+                      }
                     }
                   },
                   icon: const Icon(Icons.delete_outline_rounded),

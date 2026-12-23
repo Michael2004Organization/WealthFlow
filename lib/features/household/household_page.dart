@@ -734,6 +734,82 @@ class _EntryTile extends ConsumerWidget {
     final colors = WealthColors.of(context);
     final categoryIcon = CategoryStyle.icon(entry.category);
     final categoryColor = CategoryStyle.color(context, entry.category);
+    Widget swipeBackground(
+      Color color,
+      IconData icon,
+      String label,
+      Alignment alignment,
+    ) => Container(
+      color: color,
+      alignment: alignment,
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: Colors.white),
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+    // Swipe right to edit, left to delete; the list follows the database,
+    // so the tile itself always springs back.
+    return Dismissible(
+      key: ValueKey('swipe-${entry.id}'),
+      direction: entry.sourceType == 'vehicle'
+          ? DismissDirection.none
+          : DismissDirection.horizontal,
+      background: swipeBackground(
+        colors.neutral,
+        Icons.edit_outlined,
+        'Bearbeiten',
+        Alignment.centerLeft,
+      ),
+      secondaryBackground: swipeBackground(
+        colors.expense,
+        Icons.delete_outline_rounded,
+        'Löschen',
+        Alignment.centerRight,
+      ),
+      confirmDismiss: (direction) async {
+        await _handleAction(
+          context,
+          ref,
+          direction == DismissDirection.startToEnd ? 'edit' : 'delete',
+        );
+        return false;
+      },
+      child: _tile(
+        context,
+        ref,
+        positive: positive,
+        recurring: recurring,
+        fromOrder: fromOrder,
+        linked: linked,
+        colors: colors,
+        categoryIcon: categoryIcon,
+        categoryColor: categoryColor,
+      ),
+    );
+  }
+
+  Widget _tile(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool positive,
+    required bool recurring,
+    required bool fromOrder,
+    required bool linked,
+    required WealthColors colors,
+    required IconData? categoryIcon,
+    required Color categoryColor,
+  }) {
     return ListTile(
       contentPadding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
       onTap: entry.sourceType == 'vehicle'
