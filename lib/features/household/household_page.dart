@@ -810,37 +810,49 @@ class _EntryTile extends ConsumerWidget {
     required IconData? categoryIcon,
     required Color categoryColor,
   }) {
+    // Without a matching category icon, the merchant's initials help to
+    // recognise the booking, in a colour of its own.
+    final initials = linked || entry.sourceType == 'vehicle'
+        ? ''
+        : merchantInitials(entry.merchant);
+    final initialsColor = CategoryStyle.color(context, entry.merchant);
     return ListTile(
       contentPadding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
       onTap: entry.sourceType == 'vehicle'
           ? null
           : () => showEntryEditor(context, ref, entry: entry),
-      leading: IconTile(
-        icon: entry.sourceType == 'vehicle'
-            ? Icons.directions_car_outlined
-            : linked
-            ? entry.sourceType == 'saving'
-                  ? Icons.savings_outlined
-                  : Icons.swap_horiz_rounded
-            : categoryIcon ??
-                  (positive
-                      ? Icons.south_west_rounded
-                      : Icons.north_east_rounded),
-        background: linked
-            ? colors.neutralSoft
-            : categoryIcon != null
-            ? categoryColor.withValues(alpha: .16)
-            : positive
-            ? colors.incomeSoft
-            : colors.expenseSoft,
-        foreground: linked
-            ? colors.neutral
-            : categoryIcon != null
-            ? categoryColor
-            : positive
-            ? colors.income
-            : colors.expense,
-      ),
+      leading: categoryIcon == null && initials.isNotEmpty
+          ? IconTile(
+              label: initials,
+              background: initialsColor.withValues(alpha: .16),
+              foreground: initialsColor,
+            )
+          : IconTile(
+              icon: entry.sourceType == 'vehicle'
+                  ? Icons.directions_car_outlined
+                  : linked
+                  ? entry.sourceType == 'saving'
+                        ? Icons.savings_outlined
+                        : Icons.swap_horiz_rounded
+                  : categoryIcon ??
+                        (positive
+                            ? Icons.south_west_rounded
+                            : Icons.north_east_rounded),
+              background: linked
+                  ? colors.neutralSoft
+                  : categoryIcon != null
+                  ? categoryColor.withValues(alpha: .16)
+                  : positive
+                  ? colors.incomeSoft
+                  : colors.expenseSoft,
+              foreground: linked
+                  ? colors.neutral
+                  : categoryIcon != null
+                  ? categoryColor
+                  : positive
+                  ? colors.income
+                  : colors.expense,
+            ),
       title: Row(
         children: [
           Flexible(

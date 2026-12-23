@@ -290,48 +290,56 @@ class _Outlook extends StatelessWidget {
             const SizedBox(height: 16),
             SizedBox(
               height: 180,
-              child: LineChart(
-                LineChartData(
-                  borderData: FlBorderData(show: false),
-                  gridData: const FlGridData(show: false),
-                  titlesData: const FlTitlesData(show: false),
-                  extraLinesData: ExtraLinesData(
-                    horizontalLines: [
-                      if (lowest.balance < 0)
-                        HorizontalLine(
-                          y: 0,
-                          color: colors.muted,
-                          strokeWidth: 1,
-                          dashArray: const [4, 4],
-                        ),
-                    ],
-                  ),
-                  lineTouchData: LineTouchData(
-                    touchTooltipData: LineTouchTooltipData(
-                      getTooltipColor: (_) => chartTooltipColor(context),
-                      fitInsideHorizontally: true,
-                      fitInsideVertically: true,
-                      getTooltipItems: (spots) => [
-                        for (final spot in spots)
-                          LineTooltipItem(
-                            '${shortDate(forecast.days[spot.x.round()].date)}\n'
-                            '${money(spot.y)}',
-                            chartTooltipStyle(context),
+              child: ChartReveal(
+                child: LineChart(
+                  LineChartData(
+                    borderData: FlBorderData(show: false),
+                    gridData: const FlGridData(show: false),
+                    titlesData: const FlTitlesData(show: false),
+                    extraLinesData: ExtraLinesData(
+                      horizontalLines: [
+                        if (lowest.balance < 0)
+                          HorizontalLine(
+                            y: 0,
+                            color: colors.muted,
+                            strokeWidth: 1,
+                            dashArray: const [4, 4],
                           ),
                       ],
                     ),
-                  ),
-                  lineBarsData: [
-                    LineChartBarData(
-                      spots: [
-                        for (final (index, day) in forecast.days.indexed)
-                          FlSpot(index.toDouble(), day.balance),
-                      ],
-                      barWidth: 2.5,
-                      color: line,
-                      dotData: const FlDotData(show: false),
+                    lineTouchData: LineTouchData(
+                      touchTooltipData: LineTouchTooltipData(
+                        getTooltipColor: (_) => chartTooltipColor(context),
+                        fitInsideHorizontally: true,
+                        fitInsideVertically: true,
+                        getTooltipItems: (spots) => [
+                          for (final spot in spots)
+                            LineTooltipItem(
+                              '${shortDate(forecast.days[spot.x.round()].date)}\n'
+                              '${money(spot.y)}',
+                              chartTooltipStyle(context),
+                            ),
+                        ],
+                      ),
                     ),
-                  ],
+                    lineBarsData: [
+                      LineChartBarData(
+                        spots: [
+                          for (final (index, day) in forecast.days.indexed)
+                            FlSpot(index.toDouble(), day.balance),
+                        ],
+                        barWidth: 2.5,
+                        color: line,
+                        isCurved: true,
+                        preventCurveOverShooting: true,
+                        dotData: const FlDotData(show: false),
+                        belowBarData: BarAreaData(
+                          show: true,
+                          gradient: chartAreaGradient(line),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

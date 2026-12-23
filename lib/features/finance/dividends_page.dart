@@ -882,67 +882,69 @@ class _AnnualDividendChart extends StatelessWidget {
       0,
       (max, value) => value > max ? value : max,
     );
-    return BarChart(
-      BarChartData(
-        maxY: maximum <= 0 ? 1 : maximum * 1.2,
-        borderData: FlBorderData(show: false),
-        gridData: FlGridData(
-          drawVerticalLine: false,
-          getDrawingHorizontalLine: (_) => FlLine(
-            color: Theme.of(context).dividerColor.withValues(alpha: .2),
+    return ChartReveal(
+      child: BarChart(
+        BarChartData(
+          maxY: maximum <= 0 ? 1 : maximum * 1.2,
+          borderData: FlBorderData(show: false),
+          gridData: FlGridData(
+            drawVerticalLine: false,
+            getDrawingHorizontalLine: (_) => FlLine(
+              color: Theme.of(context).dividerColor.withValues(alpha: .2),
+            ),
           ),
-        ),
-        titlesData: FlTitlesData(
-          leftTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
-          ),
-          rightTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
-          ),
-          topTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
-          ),
-          bottomTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              getTitlesWidget: (value, meta) => Padding(
-                padding: const EdgeInsets.only(top: 6),
-                // Phones show "J F M …" so twelve labels fit side by side.
-                child: Text(
-                  MediaQuery.sizeOf(context).width < 600
-                      ? monthNames[value.toInt()].substring(0, 1)
-                      : monthNames[value.toInt()].substring(0, 3),
-                  style: const TextStyle(fontSize: 12),
+          titlesData: FlTitlesData(
+            leftTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
+            rightTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
+            topTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
+            bottomTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                getTitlesWidget: (value, meta) => Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  // Phones show "J F M …" so twelve labels fit side by side.
+                  child: Text(
+                    MediaQuery.sizeOf(context).width < 600
+                        ? monthNames[value.toInt()].substring(0, 1)
+                        : monthNames[value.toInt()].substring(0, 3),
+                    style: const TextStyle(fontSize: 12),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-        barTouchData: BarTouchData(
-          touchTooltipData: BarTouchTooltipData(
-            getTooltipColor: (_) => chartTooltipColor(context),
-            getTooltipItem: (group, groupIndex, rod, rodIndex) => BarTooltipItem(
-              '${monthNames[group.x]}\n${money(rod.toY, currency: baseCurrency)}',
-              chartTooltipStyle(context),
+          barTouchData: BarTouchData(
+            touchTooltipData: BarTouchTooltipData(
+              getTooltipColor: (_) => chartTooltipColor(context),
+              getTooltipItem: (group, groupIndex, rod, rodIndex) => BarTooltipItem(
+                '${monthNames[group.x]}\n${money(rod.toY, currency: baseCurrency)}',
+                chartTooltipStyle(context),
+              ),
             ),
           ),
-        ),
-        barGroups: [
-          for (var index = 0; index < values.length; index++)
-            BarChartGroupData(
-              x: index,
-              barRods: [
-                BarChartRodData(
-                  toY: values[index],
-                  width: 18,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(6),
+          barGroups: [
+            for (var index = 0; index < values.length; index++)
+              BarChartGroupData(
+                x: index,
+                barRods: [
+                  BarChartRodData(
+                    toY: values[index],
+                    width: 18,
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(6),
+                    ),
+                    color: Theme.of(context).colorScheme.primary,
                   ),
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-              ],
-            ),
-        ],
+                ],
+              ),
+          ],
+        ),
       ),
     );
   }

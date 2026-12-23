@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../app/app_theme.dart';
 import 'privacy_button.dart';
@@ -802,4 +803,139 @@ class InlineEmpty extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Reveals a chart from left to right the first time it is shown.
+class ChartReveal extends StatelessWidget {
+  const ChartReveal({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: const Duration(milliseconds: 700),
+    curve: Curves.easeOutCubic,
+    child: child,
+    builder: (context, value, child) => ClipRect(
+      child: Align(
+        alignment: Alignment.centerLeft,
+        widthFactor: value,
+        child: child,
+      ),
+    ),
+  );
+}
+
+/// A soft fade from [color] to transparent for the area under a line.
+LinearGradient chartAreaGradient(Color color) => LinearGradient(
+  begin: Alignment.topCenter,
+  end: Alignment.bottomCenter,
+  colors: [color.withValues(alpha: .28), color.withValues(alpha: 0)],
+);
+
+/// Up to two initials of a merchant, e.g. "RE" for Rewe, "DB" for
+/// Deutsche Bahn.
+String merchantInitials(String name) {
+  final words = name
+      .trim()
+      .split(RegExp(r'[\s\-_.&]+'))
+      .where((word) => word.isNotEmpty)
+      .toList();
+  if (words.isEmpty) return '';
+  if (words.length == 1) {
+    final word = words.single;
+    return word.substring(0, word.length < 2 ? word.length : 2).toUpperCase();
+  }
+  return (words[0][0] + words[1][0]).toUpperCase();
+}
+
+/// Shows a short confetti burst and [message], once per [key] and user.
+Future<void> celebrateOnce(
+  BuildContext context, {
+  required String key,
+  required String message,
+}) async {
+  final preferences = await SharedPreferences.getInstance();
+  final flag = 'celebrated.$key';
+  if (preferences.getBool(flag) ?? false) return;
+  await preferences.setBool(flag, true);
+  if (!context.mounted) return;
+  final overlay = Overlay.maybeOf(context);
+  if (overlay == null) return;
+  late final OverlayEntry entry;
+  entry = OverlayEntry(
+    builder: (_) =>
+        IgnorePointer(child: _Confetti(onDone: () => entry.remove())),
+  );
+  overlay.insert(entry);
+  ScaffoldMessenger.maybeOf(
+    context,
+  )?.showSnackBar(SnackBar(content: Text('🎉 $message')));
+}
+
+class _Confetti extends StatefulWidget {
+  const _Confetti({required this.onDone});
+
+  final VoidCallback onDone;
+
+  @override
+  State<_Confetti> createState() => _ConfettiState();
+}
+
+class _ConfettiState extends State<_Confetti>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  )..forward().whenComplete(widget.onDone);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _controller,
+    builder: (context, _) => CustomPaint(
+      size: Size.infinite,
+      painter: _ConfettiPainter(
+        _controller.value,
+        WealthColors.of(context).chart,
+      ),
+    ),
+  );
+}
+
+class _ConfettiPainter extends CustomPainter {
+  _ConfettiPainter(this.progress, this.colors);
+
+  final double progress;
+  final List<Color> colors;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint();
+    const pieces = 60;
+    for (var i = 0; i < pieces; i++) {
+      // Fixed pseudo-random spread per piece, so frames stay consistent.
+      final seed = (i * 7919) % 1000 / 1000;
+      final drift = ((i * 104729) % 1000 / 1000 - .5) * .5;
+      final x = size.width * (seed + drift * progress);
+      final y = -20 + (size.height + 40) * progress * (.6 + (i % 5) * .1);
+      paint.color = colors[i % colors.length].withValues(
+        alpha: (1 - progress).clamp(0, 1),
+      );
+      canvas.save();
+      canvas.translate(x, y);
+      canvas.rotate(progress * 6 * (i.isEven ? 1 : -1));
+      canvas.drawRect(const Rect.fromLTWH(-4, -2, 8, 4), paint);
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ConfettiPainter old) => old.progress != progress;
 }

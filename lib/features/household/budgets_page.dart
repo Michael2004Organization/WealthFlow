@@ -123,6 +123,7 @@ class _BudgetsPageState extends ConsumerState<BudgetsPage> {
                           _MonthSummary(
                             progress: progress,
                             finished: _month.isBefore(current),
+                            month: _month,
                           ),
                           const SizedBox(height: 12),
                           Card(
@@ -188,10 +189,15 @@ class _BudgetsPageState extends ConsumerState<BudgetsPage> {
 
 /// Total of all budgets, and for a finished month how many were kept.
 class _MonthSummary extends StatelessWidget {
-  const _MonthSummary({required this.progress, required this.finished});
+  const _MonthSummary({
+    required this.progress,
+    required this.finished,
+    required this.month,
+  });
 
   final List<BudgetProgress> progress;
   final bool finished;
+  final DateTime month;
 
   @override
   Widget build(BuildContext context) {
@@ -201,6 +207,18 @@ class _MonthSummary extends StatelessWidget {
     final kept = progress
         .where((item) => item.state != BudgetState.over)
         .length;
+    if (finished && progress.isNotEmpty && kept == progress.length) {
+      final userId = progress.first.budget.userId;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) {
+          celebrateOnce(
+            context,
+            key: 'budgetsKept.$userId.${month.year}-${month.month}',
+            message: 'Alle Budgets im ${monthLabel(month)} eingehalten!',
+          );
+        }
+      });
+    }
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),

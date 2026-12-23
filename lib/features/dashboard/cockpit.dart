@@ -1423,6 +1423,18 @@ class _GoalTileState extends ConsumerState<_GoalTile> {
       monthlySaving: data.monthlySaving,
       annualReturn: _return,
     );
+    if (months == 0) {
+      final userId = ref.read(currentUserIdProvider);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          celebrateOnce(
+            context,
+            key: 'netWorthGoal.$userId.${goal.round()}',
+            message: 'Vermögensziel ${money(goal)} erreicht!',
+          );
+        }
+      });
+    }
     final now = DateTime.now();
     final reachedAt = months == null
         ? null

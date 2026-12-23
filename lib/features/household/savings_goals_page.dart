@@ -107,6 +107,18 @@ class _GoalCard extends ConsumerWidget {
     final colors = WealthColors.of(context);
     final goal = progress.goal;
     final (hint, tone) = _hint(colors);
+    if (progress.reached) {
+      // Once per goal: a little celebration when it is first seen reached.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) {
+          celebrateOnce(
+            context,
+            key: 'savingsGoal.${goal.id}',
+            message: 'Sparziel „${goal.name}“ erreicht!',
+          );
+        }
+      });
+    }
     return Card(
       child: InkWell(
         borderRadius: BorderRadius.circular(AppTheme.radiusCard),
