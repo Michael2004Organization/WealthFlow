@@ -12,6 +12,7 @@ import '../../app/app_theme.dart';
 import '../../core/providers.dart';
 import '../search/search_page.dart';
 import 'standing_orders_page.dart';
+import '../../core/category_style.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/save_feedback.dart';
 part 'entry_editor.dart';
@@ -146,7 +147,12 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
                       SizedBox(
                         width: 270,
                         child: SearchableDropdownButtonFormField<String>(
-                          key: ValueKey(selectedAccountId),
+                          // The field copies its label once, so rebuild it
+                          // when amounts are hidden or shown.
+                          key: ValueKey((
+                            selectedAccountId,
+                            ref.watch(privacyModeProvider),
+                          )),
                           initialValue: selectedAccountId,
                           isExpanded: true,
                           decoration: const InputDecoration(
@@ -224,12 +230,7 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
               ),
             const SizedBox(height: 18),
             ...asyncEntries.when<List<Widget>>(
-              loading: () => const [
-                Padding(
-                  padding: EdgeInsets.all(48),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
-              ],
+              loading: () => const [LoadingPlaceholder(blocks: 3)],
               error: (error, _) => [
                 SizedBox(
                   height: 200,
@@ -464,10 +465,10 @@ class _MonthButton extends StatelessWidget {
     final colors = WealthColors.of(context);
     return Material(
       color: selected ? colors.incomeSoft : Colors.transparent,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppTheme.radiusControl),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
           child: Column(
@@ -527,7 +528,7 @@ class _MonthSummary extends StatelessWidget {
       return tooltip == null ? child : Tooltip(message: tooltip, child: child);
     }
 
-    const valueStyle = TextStyle(fontSize: 17, fontWeight: FontWeight.w800);
+    const valueStyle = TextStyle(fontSize: 16, fontWeight: FontWeight.w800);
     final figures = [
       figure('Einnahmen', AmountText(income, income: true, style: valueStyle)),
       figure('Ausgaben', AmountText(expense, income: false, style: valueStyle)),
@@ -736,32 +737,127 @@ class _EntryTile extends ConsumerWidget {
     final linked =
         entry.sourceType == 'transfer' || entry.sourceType == 'saving';
     final colors = WealthColors.of(context);
+    final categoryIcon = CategoryStyle.icon(entry.category);
+    final categoryColor = CategoryStyle.color(context, entry.category);
+    Widget swipeBackground(
+      Color color,
+      IconData icon,
+      String label,
+      Alignment alignment,
+    ) => Container(
+      color: color,
+      alignment: alignment,
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: Colors.white),
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+    // Swipe right to edit, left to delete; the list follows the database,
+    // so the tile itself always springs back.
+    return Dismissible(
+      key: ValueKey('swipe-${entry.id}'),
+      direction: entry.sourceType == 'vehicle'
+          ? DismissDirection.none
+          : DismissDirection.horizontal,
+      background: swipeBackground(
+        colors.neutral,
+        Icons.edit_outlined,
+        'Bearbeiten',
+        Alignment.centerLeft,
+      ),
+      secondaryBackground: swipeBackground(
+        colors.expense,
+        Icons.delete_outline_rounded,
+        'Löschen',
+        Alignment.centerRight,
+      ),
+      confirmDismiss: (direction) async {
+        await _handleAction(
+          context,
+          ref,
+          direction == DismissDirection.startToEnd ? 'edit' : 'delete',
+        );
+        return false;
+      },
+      child: _tile(
+        context,
+        ref,
+        positive: positive,
+        recurring: recurring,
+        fromOrder: fromOrder,
+        linked: linked,
+        colors: colors,
+        categoryIcon: categoryIcon,
+        categoryColor: categoryColor,
+      ),
+    );
+  }
+
+  Widget _tile(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool positive,
+    required bool recurring,
+    required bool fromOrder,
+    required bool linked,
+    required WealthColors colors,
+    required IconData? categoryIcon,
+    required Color categoryColor,
+  }) {
+    // Without a matching category icon, the merchant's initials help to
+    // recognise the booking, in a colour of its own.
+    final initials = linked || entry.sourceType == 'vehicle'
+        ? ''
+        : merchantInitials(entry.merchant);
+    final initialsColor = CategoryStyle.color(context, entry.merchant);
     return ListTile(
       contentPadding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
       onTap: entry.sourceType == 'vehicle'
           ? null
           : () => showEntryEditor(context, ref, entry: entry),
-      leading: IconTile(
-        icon: entry.sourceType == 'vehicle'
-            ? Icons.directions_car_outlined
-            : linked
-            ? entry.sourceType == 'saving'
-                  ? Icons.savings_outlined
-                  : Icons.swap_horiz_rounded
-            : positive
-            ? Icons.south_west_rounded
-            : Icons.north_east_rounded,
-        background: linked
-            ? colors.neutralSoft
-            : positive
-            ? colors.incomeSoft
-            : colors.expenseSoft,
-        foreground: linked
-            ? colors.neutral
-            : positive
-            ? colors.income
-            : colors.expense,
-      ),
+      leading: categoryIcon == null && initials.isNotEmpty
+          ? IconTile(
+              label: initials,
+              background: initialsColor.withValues(alpha: .16),
+              foreground: initialsColor,
+            )
+          : IconTile(
+              icon: entry.sourceType == 'vehicle'
+                  ? Icons.directions_car_outlined
+                  : linked
+                  ? entry.sourceType == 'saving'
+                        ? Icons.savings_outlined
+                        : Icons.swap_horiz_rounded
+                  : categoryIcon ??
+                        (positive
+                            ? Icons.south_west_rounded
+                            : Icons.north_east_rounded),
+              background: linked
+                  ? colors.neutralSoft
+                  : categoryIcon != null
+                  ? categoryColor.withValues(alpha: .16)
+                  : positive
+                  ? colors.incomeSoft
+                  : colors.expenseSoft,
+              foreground: linked
+                  ? colors.neutral
+                  : categoryIcon != null
+                  ? categoryColor
+                  : positive
+                  ? colors.income
+                  : colors.expense,
+            ),
       title: Row(
         children: [
           Flexible(
@@ -804,7 +900,7 @@ class _EntryTile extends ConsumerWidget {
             entry.amount,
             income: positive,
             neutral: linked,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
           ),
           PopupMenuButton<String>(
             onSelected: (value) => _handleAction(context, ref, value),

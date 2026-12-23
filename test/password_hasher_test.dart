@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wealthflow/core/security/password_hasher.dart';
 import 'package:wealthflow_core/security/data_cipher.dart';
@@ -5,6 +8,31 @@ import 'package:wealthflow_core/security/data_cipher.dart';
 void main() {
   group('PasswordHasher', () {
     const hasher = PasswordHasher(iterations: 1000);
+
+    test(
+      'liefert dasselbe Ergebnis wie RFC-PBKDF2 (alte Konten gehen weiter)',
+      () async {
+        for (final password in ['sicheres-passwort-42', 'ä' * 50, '']) {
+          final salt = List<int>.generate(16, (i) => i * 13);
+          final reference =
+              await (await Pbkdf2(
+                    macAlgorithm: Hmac.sha256(),
+                    iterations: 1000,
+                    bits: 256,
+                  ).deriveKeyFromPassword(password: password, nonce: salt))
+                  .extractBytes();
+          expect(
+            hasher.verify(
+              password,
+              base64UrlEncode(salt),
+              base64UrlEncode(reference),
+            ),
+            isTrue,
+            reason: password,
+          );
+        }
+      },
+    );
 
     test('verifies the original password', () {
       final digest = hasher.hash('sicheres-passwort-42');

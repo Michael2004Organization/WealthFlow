@@ -343,7 +343,7 @@ Future<void> _showPortfolioActivity(
                 child: TabBarView(
                   children: [
                     sales.isEmpty
-                        ? const Center(child: Text('Noch keine Verkäufe.'))
+                        ? const InlineEmpty(text: 'Noch keine Verkäufe.')
                         : ListView.separated(
                             itemCount: sales.length,
                             separatorBuilder: (_, _) =>
@@ -409,7 +409,7 @@ Future<void> _showPortfolioActivity(
                             },
                           ),
                     auditLogs.isEmpty
-                        ? const Center(child: Text('Noch keine Löschvorgänge.'))
+                        ? const InlineEmpty(text: 'Noch keine Löschvorgänge.')
                         : ListView.separated(
                             itemCount: auditLogs.length,
                             separatorBuilder: (_, _) =>
@@ -538,7 +538,7 @@ Future<void> _showSaleDetail(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusCard),
                 ),
                 child: Row(
                   children: [

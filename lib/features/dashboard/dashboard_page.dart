@@ -10,6 +10,7 @@ import 'package:wealthflow_core/finance/allowance_harvest.dart';
 import 'package:wealthflow_core/finance/dividend_projection.dart';
 import 'package:wealthflow_core/finance/month_review.dart';
 import 'package:wealthflow_core/finance/free_to_spend.dart';
+import 'package:wealthflow_core/finance/goals_and_alerts.dart';
 import 'package:wealthflow_core/finance/portfolio_tax_summary.dart';
 
 import '../../app/app_lifecycle_guard.dart';
@@ -38,6 +39,8 @@ class DashboardPage extends ConsumerStatefulWidget {
 }
 
 class _DashboardPageState extends ConsumerState<DashboardPage> {
+  final _seenAlerts = <String>{};
+  Set<String> _hiddenTiles = {};
   static const _defaultCardOrder = [
     'portfolio',
     'dividends',
@@ -51,7 +54,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
   String _sortMode = 'default';
   List<String> _customOrder = [..._defaultCardOrder];
   String? _loadedForUser;
-  bool _showLightDesignHint = false;
 
   @override
   Widget build(BuildContext context) {
@@ -315,6 +317,11 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                         tooltip: 'Suchen',
                       ),
                     if (width < desktopBreakpoint) const DesignSwitcher(),
+                    IconButton(
+                      onPressed: _customizeTiles,
+                      icon: const Icon(Icons.dashboard_customize_outlined),
+                      tooltip: 'Kacheln anpassen',
+                    ),
                     _MonthSwitcher(
                       month: _selectedMonth,
                       onChanged: (value) =>
@@ -323,14 +330,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                   ],
                 ),
               ),
-              if (_showLightDesignHint) ...[
-                _LightDesignHint(
-                  onTry: () => _answerLightDesignHint(tryIt: true),
-                  onDismiss: () => _answerLightDesignHint(tryIt: false),
-                ),
-                const SizedBox(height: 16),
-              ],
-              Cockpit(data: cockpit),
+              Cockpit(data: cockpit, hidden: _hiddenTiles),
               const SizedBox(height: 16),
               // Below the main figures: answering it is a task, not the first
               // thing to read. "Zu prüfen" in the cockpit points here.
@@ -570,6 +570,33 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
             account.currency,
           ),
     );
+    // Notgroschen: household accounts plus savings accounts.
+    final liquid =
+        balance +
+        accounts
+            .where(
+              (account) =>
+                  account.usageType == 'savings' &&
+                  !household.contains(account),
+            )
+            .fold<double>(
+              0,
+              (sum, account) =>
+                  sum +
+                  converter.toBase(
+                    accountBalanceAt(
+                      account: account,
+                      date: now,
+                      histories: balanceHistories,
+                      entries: entries,
+                      investments: investments,
+                      purchases: purchases,
+                      sales: sales,
+                      receipts: receipts,
+                    ),
+                    account.currency,
+                  ),
+            );
     bool counts(LedgerEntry entry) =>
         entry.sourceType != 'transfer' && entry.sourceType != 'saving';
     final upcomingOrders = plannedStandingOrderBookings(
@@ -681,6 +708,23 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     ]..sort((a, b) => a.date.compareTo(b.date));
 
     final review = <CockpitReview>[
+      // Opening a hint marks it as seen, so a legitimate double payment
+      // or a known one-off does not stay on the list all month.
+      for (final alert in bookingAlerts(entries, now))
+        if (!_seenAlerts.contains(_alertKey(alert, now)))
+          switch (alert) {
+            CategoryAboveAverage(:final category, :final increase) =>
+              CockpitReview(
+                '$category: ${(increase * 100).round()} % über dem Schnitt',
+                (ref) => _openAlert(ref, _alertKey(alert, now)),
+              ),
+            PossibleDuplicate(:final first) => CockpitReview(
+              'Doppelt gebucht? '
+              '${first.merchant.isNotEmpty ? first.merchant : first.description} '
+              '${money(first.amount)}',
+              (ref) => _openAlert(ref, _alertKey(alert, now)),
+            ),
+          },
       for (final (:account, :day) in ref.watch(accountsRunningLowProvider))
         CockpitReview(
           '${account.label} im Minus ab ${day.date.day}.${day.date.month}.',
@@ -719,6 +763,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
 
     final backup = ref.watch(backupStatusProvider).valueOrNull;
     return CockpitData(
+      liquid: liquid,
       free: free,
       netWorth: netWorth,
       netWorthChange: netWorthChange,
@@ -745,18 +790,42 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     );
   }
 
+  static String _alertKey(BookingAlert alert, DateTime now) => switch (alert) {
+    CategoryAboveAverage(:final category) =>
+      'category:$category:${now.year}-${now.month}',
+    PossibleDuplicate(:final first, :final second) =>
+      'duplicate:${first.id}:${second.id}',
+  };
+
+  Future<void> _openAlert(WidgetRef ref, String key) async {
+    selectShellDestination(ref, ShellPage.household);
+    final userId = ref.read(currentUserIdProvider);
+    if (userId == null) return;
+    setState(() => _seenAlerts.add(key));
+    final preferences = await SharedPreferences.getInstance();
+    // Keep the list short: the newest 100 are plenty for 30 days of hints.
+    final list = _seenAlerts.toList();
+    await preferences.setStringList(
+      'dashboard.seenAlerts.$userId',
+      list.sublist(list.length > 100 ? list.length - 100 : 0),
+    );
+  }
+
   Future<void> _loadCardLayout(String userId) async {
     final preferences = await SharedPreferences.getInstance();
     final storedOrder = preferences.getStringList(
       'dashboard.cardOrder.$userId',
     );
-    final themeMode =
-        (await ref.read(databaseProvider).preferencesFor(userId)).themeMode;
     if (!mounted || _loadedForUser != userId) return;
     setState(() {
-      _showLightDesignHint =
-          themeMode == 'dark' &&
-          !(preferences.getBool('dashboard.lightDesignHint.$userId') ?? false);
+      _seenAlerts
+        ..clear()
+        ..addAll(
+          preferences.getStringList('dashboard.seenAlerts.$userId') ?? const [],
+        );
+      _hiddenTiles = {
+        ...?preferences.getStringList('cockpit.hiddenTiles.$userId'),
+      };
       _sortMode =
           preferences.getString('dashboard.sortMode.$userId') ?? 'default';
       if (storedOrder != null) {
@@ -768,15 +837,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     });
   }
 
-  Future<void> _answerLightDesignHint({required bool tryIt}) async {
-    final userId = ref.read(currentUserIdProvider);
-    if (userId == null) return;
-    setState(() => _showLightDesignHint = false);
-    final preferences = await SharedPreferences.getInstance();
-    await preferences.setBool('dashboard.lightDesignHint.$userId', true);
-    if (tryIt) await ref.read(databaseProvider).setThemeMode(userId, 'light');
-  }
-
   Future<void> _persistCardLayout() async {
     final userId = ref.read(currentUserIdProvider);
     if (userId == null) return;
@@ -785,6 +845,22 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     await preferences.setStringList(
       'dashboard.cardOrder.$userId',
       _customOrder,
+    );
+  }
+
+  Future<void> _customizeTiles() async {
+    final hidden = await showDialog<Set<String>>(
+      context: context,
+      builder: (context) => _TilePicker(hidden: _hiddenTiles),
+    );
+    if (hidden == null || !mounted) return;
+    setState(() => _hiddenTiles = hidden);
+    final userId = ref.read(currentUserIdProvider);
+    if (userId == null) return;
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setStringList(
+      'cockpit.hiddenTiles.$userId',
+      hidden.toList(),
     );
   }
 
@@ -855,6 +931,52 @@ class _CardMoveControls extends StatelessWidget {
         visualDensity: VisualDensity.compact,
         onPressed: canMoveDown ? onMoveDown : null,
         icon: const Icon(Icons.keyboard_arrow_down_rounded),
+      ),
+    ],
+  );
+}
+
+/// Checklist of cockpit tiles: unticked ones are hidden.
+class _TilePicker extends StatefulWidget {
+  const _TilePicker({required this.hidden});
+
+  final Set<String> hidden;
+
+  @override
+  State<_TilePicker> createState() => _TilePickerState();
+}
+
+class _TilePickerState extends State<_TilePicker> {
+  late final _hidden = {...widget.hidden};
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Kacheln anpassen'),
+    content: SizedBox(
+      width: 360,
+      child: ListView(
+        shrinkWrap: true,
+        children: [
+          for (final MapEntry(:key, :value) in cockpitTiles.entries)
+            CheckboxListTile(
+              value: !_hidden.contains(key),
+              title: Text(value),
+              contentPadding: EdgeInsets.zero,
+              onChanged: (shown) => setState(
+                () => shown == true ? _hidden.remove(key) : _hidden.add(key),
+              ),
+            ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => setState(_hidden.clear),
+        child: const Text('Alle zeigen'),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.pop(context, _hidden),
+        child: const Text('Fertig'),
       ),
     ],
   );

@@ -72,12 +72,28 @@ class AppShell extends ConsumerWidget {
             showSearchOverlay(context, ref),
         const SingleActivator(LogicalKeyboardKey.keyN, control: true): () =>
             startNewBooking(context, ref),
+        // Strg+1 … Strg+7 open the sections in the order of the sidebar.
+        for (final (index, key) in const [
+          LogicalKeyboardKey.digit1,
+          LogicalKeyboardKey.digit2,
+          LogicalKeyboardKey.digit3,
+          LogicalKeyboardKey.digit4,
+          LogicalKeyboardKey.digit5,
+          LogicalKeyboardKey.digit6,
+          LogicalKeyboardKey.digit7,
+        ].indexed)
+          SingleActivator(key, control: true): () =>
+              selectShellDestination(ref, index),
+        const SingleActivator(LogicalKeyboardKey.f1): () =>
+            showShortcutHelp(context),
+        const SingleActivator(LogicalKeyboardKey.slash, control: true): () =>
+            showShortcutHelp(context),
       },
       child: Focus(
         autofocus: true,
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final content = IndexedStack(index: selected, children: pages);
+            final content = _FadeIndexedStack(index: selected, children: pages);
             if (constraints.maxWidth < desktopBreakpoint) {
               return Scaffold(
                 body: SafeArea(bottom: false, child: content),
@@ -192,7 +208,9 @@ class _PhoneNavigation extends ConsumerWidget {
                         height: 56,
                         decoration: BoxDecoration(
                           color: scheme.primary,
-                          borderRadius: BorderRadius.circular(18),
+                          borderRadius: BorderRadius.circular(
+                            AppTheme.radiusCard,
+                          ),
                           boxShadow: [
                             BoxShadow(
                               color: scheme.primary.withValues(alpha: .35),
@@ -204,7 +222,9 @@ class _PhoneNavigation extends ConsumerWidget {
                         child: Material(
                           type: MaterialType.transparency,
                           child: InkWell(
-                            borderRadius: BorderRadius.circular(18),
+                            borderRadius: BorderRadius.circular(
+                              AppTheme.radiusCard,
+                            ),
                             onTap: () => startNewBooking(context, ref),
                             child: Icon(
                               Icons.add_rounded,
@@ -311,7 +331,7 @@ class _Sidebar extends ConsumerWidget {
               ),
               Divider(color: colors.border, height: 24),
               InkWell(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppTheme.radiusControl),
                 onTap: () => openMore(ref, 'settings'),
                 child: Padding(
                   padding: const EdgeInsets.all(8),
@@ -325,7 +345,7 @@ class _Sidebar extends ConsumerWidget {
                           name.isEmpty ? 'W' : name[0].toUpperCase(),
                           style: const TextStyle(
                             fontWeight: FontWeight.w700,
-                            fontSize: 13,
+                            fontSize: 12,
                           ),
                         ),
                       ),
@@ -365,15 +385,15 @@ class _SearchButton extends StatelessWidget {
     final colors = WealthColors.of(context);
     return Material(
       color: colors.ground,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppTheme.radiusControl),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
         onTap: onTap,
         child: Container(
           height: 40,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppTheme.radiusControl),
             border: Border.all(color: colors.border),
           ),
           child: Row(
@@ -489,3 +509,96 @@ void _rebuildAll() {
 
   WidgetsBinding.instance.rootElement?.visitChildren(mark);
 }
+
+/// An [IndexedStack] that fades the newly selected page in, so switching
+/// sections feels smooth while every page keeps its state.
+class _FadeIndexedStack extends StatefulWidget {
+  const _FadeIndexedStack({required this.index, required this.children});
+
+  final int index;
+  final List<Widget> children;
+
+  @override
+  State<_FadeIndexedStack> createState() => _FadeIndexedStackState();
+}
+
+class _FadeIndexedStackState extends State<_FadeIndexedStack>
+    with SingleTickerProviderStateMixin {
+  /// Pages are built the first time they are opened and kept afterwards,
+  /// so signing in only builds the start page instead of all of them.
+  late final _visited = <int>{widget.index};
+
+  late final AnimationController _fade = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 180),
+    value: 1,
+  );
+
+  @override
+  void didUpdateWidget(_FadeIndexedStack oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index != widget.index) {
+      _visited.add(widget.index);
+      _fade.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _fade.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: CurvedAnimation(parent: _fade, curve: Curves.easeOut),
+    child: IndexedStack(
+      index: widget.index,
+      children: [
+        for (final (index, child) in widget.children.indexed)
+          _visited.contains(index) ? child : const SizedBox.shrink(),
+      ],
+    ),
+  );
+}
+
+/// Lists the keyboard shortcuts (F1 or Strg+/).
+Future<void> showShortcutHelp(BuildContext context) => showDialog<void>(
+  context: context,
+  builder: (context) => AlertDialog(
+    title: const Text('Tastenkürzel'),
+    content: SizedBox(
+      width: 360,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (keys, action) in const [
+            ('Strg+K', 'Suchen und Befehle'),
+            ('Strg+N', 'Neue Buchung'),
+            ('Strg+1 … 7', 'Bereich öffnen (Cockpit bis Mehr)'),
+            ('Esc', 'Dialog schließen'),
+            ('F1 oder Strg+/', 'Diese Übersicht'),
+          ])
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: SizedBox(
+                width: 120,
+                child: Text(
+                  keys,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+              title: Text(action),
+            ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Schließen'),
+      ),
+    ],
+  ),
+);

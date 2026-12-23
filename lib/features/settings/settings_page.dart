@@ -19,6 +19,7 @@ import '../../core/security/device_security.dart';
 import '../../core/storage/data_export.dart';
 import '../../core/storage/import_preview.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../app/app_theme.dart';
 
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
@@ -33,7 +34,7 @@ class SettingsPage extends ConsumerWidget {
       serverConnectionProvider.select((state) => state.isConnected),
     );
     if (preference == null || user == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const LoadingPlaceholder();
     }
     final hasBackupPassword = ref.read(databaseProvider).hasBackupKey(user.id);
     final sessionStore = ref.read(secureSessionStoreProvider);
@@ -299,7 +300,7 @@ class SettingsPage extends ConsumerWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: Theme.of(dialogContext).colorScheme.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppTheme.radiusControl),
             ),
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(14),

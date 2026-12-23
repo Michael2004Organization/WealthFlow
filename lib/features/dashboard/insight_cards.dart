@@ -7,6 +7,7 @@ import 'package:wealthflow_core/finance/allowance_harvest.dart';
 import 'package:wealthflow_core/finance/dividend_projection.dart';
 import 'package:wealthflow_core/finance/month_review.dart';
 
+import '../../core/category_style.dart';
 import '../../app/app_theme.dart';
 import '../../core/providers.dart';
 import '../../core/widgets/common_widgets.dart';
@@ -103,18 +104,26 @@ class _InsightCard extends StatelessWidget {
 }
 
 class _Line extends StatelessWidget {
-  const _Line(this.label, this.value, {this.color, this.bold = false});
+  const _Line(
+    this.label,
+    this.value, {
+    this.color,
+    this.bold = false,
+    this.leading,
+  });
 
   final String label;
   final String value;
   final Color? color;
   final bool bold;
+  final Widget? leading;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 3),
     child: Row(
       children: [
+        if (leading != null) ...[leading!, const SizedBox(width: 8)],
         Expanded(child: Text(label, overflow: TextOverflow.ellipsis)),
         const SizedBox(width: 12),
         Text(
@@ -179,8 +188,29 @@ class MonthReviewCard extends ConsumerWidget {
             'Größte Ausgaben',
             style: Theme.of(context).textTheme.labelLarge,
           ),
-          for (final item in review.topCategories)
-            _Line(item.category, money(item.amount)),
+          for (final item in review.topCategories) ...[
+            _Line(
+              item.category,
+              money(item.amount),
+              leading: Icon(
+                CategoryStyle.icon(item.category) ?? Icons.label_outline,
+                size: 18,
+                color: CategoryStyle.color(context, item.category),
+              ),
+            ),
+            // Share of all expenses, in the category's colour.
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: review.expenses <= 0
+                    ? 0
+                    : (item.amount / review.expenses).clamp(0, 1),
+                minHeight: 4,
+                color: CategoryStyle.color(context, item.category),
+                backgroundColor: colors.neutralSoft,
+              ),
+            ),
+          ],
         ],
       ],
     );
@@ -286,7 +316,7 @@ class AllowanceHarvestCard extends ConsumerWidget {
           'Gewinne bis zu dieser Höhe sind dieses Jahr steuerfrei. Verkaufen '
           'und gleich wieder kaufen sichert sie: der höhere Einstand senkt '
           'spätere Steuern. Kosten und Kursschwankung bedenken.',
-          style: TextStyle(color: colors.muted, fontSize: 13),
+          style: TextStyle(color: colors.muted, fontSize: 12),
         ),
         const SizedBox(height: 8),
         for (final item in candidates.take(3))

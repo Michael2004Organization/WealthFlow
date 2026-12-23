@@ -26,7 +26,7 @@ class _ErrorLogsAdmin extends ConsumerWidget {
           ),
           Expanded(
             child: logs.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => const LoadingPlaceholder(),
               error: (error, _) => Center(child: Text('$error')),
               data: (items) => items.isEmpty
                   ? const EmptyState(

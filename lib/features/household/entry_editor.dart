@@ -423,7 +423,7 @@ class _EntryEditorState extends State<_EntryEditor> {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.secondaryContainer,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppTheme.radiusControl),
           ),
           child: Row(
             children: [
@@ -1119,7 +1119,7 @@ class _DateField extends StatelessWidget {
   @override
   Widget build(BuildContext context) => InkWell(
     onTap: onTap,
-    borderRadius: BorderRadius.circular(12),
+    borderRadius: BorderRadius.circular(AppTheme.radiusControl),
     child: InputDecorator(
       decoration: InputDecoration(
         labelText: label,
@@ -1205,7 +1205,7 @@ class _AccountRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
         onTap: accounts.length < 2
             ? null
             : () async {

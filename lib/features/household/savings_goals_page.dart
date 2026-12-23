@@ -43,8 +43,7 @@ class SavingsGoalsPage extends ConsumerWidget {
               ),
               Expanded(
                 child: goals.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
+                  loading: () => const LoadingPlaceholder(),
                   error: (error, _) => LoadErrorMessage(
                     'Sparziele konnten nicht geladen werden',
                     error: error,
@@ -108,9 +107,21 @@ class _GoalCard extends ConsumerWidget {
     final colors = WealthColors.of(context);
     final goal = progress.goal;
     final (hint, tone) = _hint(colors);
+    if (progress.reached) {
+      // Once per goal: a little celebration when it is first seen reached.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) {
+          celebrateOnce(
+            context,
+            key: 'savingsGoal.${goal.id}',
+            message: 'Sparziel „${goal.name}“ erreicht!',
+          );
+        }
+      });
+    }
     return Card(
       child: InkWell(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(AppTheme.radiusCard),
         onTap: () => showSavingsGoalEditor(context, ref, goal: goal),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 8, 20),
@@ -230,12 +241,21 @@ class _GoalCard extends ConsumerWidget {
       return;
     }
     if (!context.mounted) return;
-    await saveWithFeedback(
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final database = ref.read(databaseProvider);
+    final deleted = await saveWithFeedback(
       context,
-      () => ref.read(databaseProvider).deleteSavingsGoal(goal.id, goal.userId),
+      () => database.deleteSavingsGoal(goal.id, goal.userId),
       failure: 'Löschen fehlgeschlagen',
       source: 'Sparziel löschen',
     );
+    if (deleted) {
+      showDeletedWithUndo(
+        messenger,
+        'Sparziel gelöscht',
+        () => database.restoreSavingsGoal(goal.id, goal.userId),
+      );
+    }
   }
 }
 

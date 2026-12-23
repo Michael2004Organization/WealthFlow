@@ -90,8 +90,7 @@ class StandingOrdersPage extends ConsumerWidget {
               ),
               Expanded(
                 child: orders.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
+                  loading: () => const LoadingPlaceholder(),
                   error: (error, _) => LoadErrorMessage(
                     'Daueraufträge konnten nicht geladen werden',
                     error: error,
@@ -207,7 +206,7 @@ class _Total extends StatelessWidget {
             Text(
               money(value),
               style: TextStyle(
-                fontSize: 18,
+                fontSize: 19,
                 fontWeight: FontWeight.w700,
                 color: value == 0 ? null : color,
               ),
@@ -286,7 +285,7 @@ class _StandingOrderTile extends ConsumerWidget {
             order.amount,
             income: income,
             neutral: linked,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
           ),
           PopupMenuButton<String>(
             onSelected: (value) => _handle(context, ref, value),
@@ -325,7 +324,8 @@ class _StandingOrderTile extends ConsumerWidget {
     );
     if (!confirmed || !context.mounted) return;
     final database = ref.read(databaseProvider);
-    await saveWithFeedback(
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final done = await saveWithFeedback(
       context,
       () => end
           ? database.endStandingOrder(order.id, userId)
@@ -333,6 +333,13 @@ class _StandingOrderTile extends ConsumerWidget {
       failure: end ? 'Beenden fehlgeschlagen' : 'Löschen fehlgeschlagen',
       source: 'Dauerauftrag',
     );
+    if (done && !end) {
+      showDeletedWithUndo(
+        messenger,
+        'Dauerauftrag gelöscht',
+        () => database.restoreStandingOrder(order.id, userId),
+      );
+    }
   }
 }
 

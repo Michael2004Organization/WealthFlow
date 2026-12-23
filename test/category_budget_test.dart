@@ -155,4 +155,39 @@ void main() {
       hasLength(1),
     );
   });
+
+  test('ein gelöschtes Budget lässt sich zurückholen', () async {
+    final database = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(database.close);
+    await database.createUser(
+      UsersCompanion.insert(
+        id: 'user',
+        email: 'user@example.test',
+        displayName: 'user',
+        passwordHash: 'hash',
+        passwordSalt: 'salt',
+        createdAt: _created,
+        updatedAt: _created,
+      ),
+    );
+    await database.saveCategoryBudget(
+      CategoryBudgetInput(
+        id: 'a',
+        userId: 'user',
+        category: 'Lebensmittel',
+        monthlyLimit: 400,
+        carryOver: false,
+        startMonth: DateTime(2026, 10),
+      ),
+    );
+
+    await database.deleteCategoryBudget('a', 'user');
+    expect(await database.watchCategoryBudgets('user').first, isEmpty);
+
+    await database.restoreCategoryBudget('a', 'user');
+    expect(
+      (await database.watchCategoryBudgets('user').first).map((b) => b.id),
+      ['a'],
+    );
+  });
 }

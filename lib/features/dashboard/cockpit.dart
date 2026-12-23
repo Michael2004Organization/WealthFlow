@@ -1,12 +1,18 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wealthflow_core/database/app_database.dart';
 import 'package:wealthflow_core/finance/category_budget.dart';
 import 'package:wealthflow_core/finance/free_to_spend.dart';
+import 'package:wealthflow_core/finance/goals_and_alerts.dart';
+import 'package:wealthflow_core/finance/amount_input.dart';
 import 'package:wealthflow_core/finance/quick_entry.dart';
 
 import '../../app/app_theme.dart';
 import '../../app/design.dart';
+import '../../core/category_style.dart';
 import '../../core/providers.dart';
 import '../../core/security/device_security.dart';
 import '../../core/widgets/common_widgets.dart';
@@ -51,9 +57,13 @@ class CockpitData {
     required this.recent,
     required this.review,
     required this.security,
+    this.liquid = 0,
   });
 
   final FreeToSpend free;
+
+  /// Money on household and savings accounts, available at short notice.
+  final double liquid;
   final double netWorth;
 
   /// Change against the end of the previous month, if known.
@@ -71,6 +81,28 @@ class CockpitData {
   /// Things that need a decision, e.g. "2 Dividenden bestätigen".
   final List<CockpitReview> review;
   final CockpitSecurity security;
+
+  /// The finished months of [cashflow], at most the last three.
+  List<CockpitMonth> get _finishedMonths {
+    if (cashflow.length < 2) return const [];
+    final finished = cashflow.sublist(0, cashflow.length - 1);
+    return finished.sublist(math.max(0, finished.length - 3));
+  }
+
+  /// Average spending of the last finished months.
+  double get averageExpenses {
+    final months = _finishedMonths.where((m) => m.income + m.expenses > 0);
+    if (months.isEmpty) return expenses;
+    return months.fold<double>(0, (sum, m) => sum + m.expenses) / months.length;
+  }
+
+  /// Average of income minus spending in the last finished months.
+  double get monthlySaving {
+    final months = _finishedMonths.where((m) => m.income + m.expenses > 0);
+    if (months.isEmpty) return income - expenses;
+    return months.fold<double>(0, (sum, m) => sum + m.income - m.expenses) /
+        months.length;
+  }
 
   /// Share of income that was not spent this month; null without income.
   double? get savingsRate =>
@@ -112,18 +144,40 @@ class CockpitSecurity {
 
 /// The cockpit: "Frei bis Monatsende" as the eye-catcher, then tiles.
 class Cockpit extends ConsumerWidget {
-  const Cockpit({required this.data, super.key});
+  const Cockpit({required this.data, this.hidden = const {}, super.key});
 
   final CockpitData data;
+
+  /// Keys from [cockpitTiles] the user switched off.
+  final Set<String> hidden;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return LayoutBuilder(
-      builder: (context, constraints) =>
-          _CockpitLayout(data: data, wide: constraints.maxWidth >= 900),
+      builder: (context, constraints) => _CockpitLayout(
+        data: data,
+        wide: constraints.maxWidth >= 900,
+        hidden: hidden,
+      ),
     );
   }
 }
+
+/// Tiles the user can hide, with their names in "Kacheln anpassen".
+/// "Frei bis Monatsende" always stays: it is what the page is for.
+const cockpitTiles = {
+  'savings': 'Sparquote',
+  'review': 'Zu prüfen',
+  'quickEntry': 'Schnelleingabe',
+  'due': 'Fällig',
+  'netWorth': 'Vermögen',
+  'cashflow': 'Cashflow (nur PC)',
+  'recent': 'Letzte Buchungen (nur PC)',
+  'emergency': 'Notgroschen',
+  'goal': 'Vermögensziel',
+  'budgets': 'Budgets',
+  'security': 'Sicherheit',
+};
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -162,7 +216,7 @@ class _Label extends StatelessWidget {
     return Text(
       text,
       style: TextStyle(
-        fontSize: 13,
+        fontSize: 12,
         fontWeight: FontWeight.w600,
         color: color ?? colors.muted,
       ),
@@ -314,9 +368,15 @@ class _FreeTile extends ConsumerWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(
-              _hidden(ref, money(free.free)),
-              style: _number(context, large ? 52 : 40, color: onHero),
+            // Counts to the new figure when it changes, e.g. after a booking.
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: free.free),
+              duration: const Duration(milliseconds: 600),
+              curve: Curves.easeOutCubic,
+              builder: (context, value, _) => Text(
+                _hidden(ref, money(value)),
+                style: _number(context, large ? 52 : 40, color: onHero),
+              ),
             ),
           ),
           const SizedBox(height: 8),
@@ -444,7 +504,7 @@ class _NetWorthTile extends ConsumerWidget {
                   '${change >= 0 ? '▲' : '▼'} '
                   '${_hidden(ref, money(change.abs()))} zum Vormonat',
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: colors.amount(income: change >= 0),
                   ),
@@ -561,7 +621,7 @@ class _ReviewTile extends ConsumerWidget {
                     item.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13),
+                    style: const TextStyle(fontSize: 12),
                   ),
                 ),
               ),
@@ -664,7 +724,6 @@ class _CashflowTile extends ConsumerWidget {
                                 'Einnahmen: ${money(month.income)}\n'
                                 'Ausgaben: ${money(month.expenses)}\n'
                                 'Saldo: ${money(month.income - month.expenses)}',
-                            triggerMode: TooltipTriggerMode.tap,
                             waitDuration: const Duration(milliseconds: 200),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
@@ -829,7 +888,7 @@ class _BudgetsTile extends ConsumerWidget {
           if (budgets.isEmpty)
             Text(
               'Lege Budgets je Kategorie an, dann rechnet „Frei“ sie mit ein.',
-              style: TextStyle(color: colors.muted, fontSize: 13),
+              style: TextStyle(color: colors.muted, fontSize: 12),
             ),
           for (final progress in budgets.take(limit)) ...[
             Row(
@@ -943,7 +1002,7 @@ class _SecurityTile extends ConsumerWidget {
           for (final line in lines)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Text(line, style: const TextStyle(fontSize: 13)),
+              child: Text(line, style: const TextStyle(fontSize: 12)),
             ),
         ],
       ),
@@ -977,6 +1036,17 @@ class _RecentTile extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(vertical: 7),
               child: Row(
                 children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Icon(
+                      CategoryStyle.icon(entry.category) ??
+                          (entry.isIncome
+                              ? Icons.south_west_rounded
+                              : Icons.north_east_rounded),
+                      size: 18,
+                      color: CategoryStyle.color(context, entry.category),
+                    ),
+                  ),
                   SizedBox(
                     width: 52,
                     child: Text(
@@ -1117,10 +1187,20 @@ class _QuickEntryFieldState extends ConsumerState<QuickEntryField> {
 /// One layout for phone and PC: the filled "Frei" tile first, soft
 /// colored tiles for savings, open tasks and what is due.
 class _CockpitLayout extends StatelessWidget {
-  const _CockpitLayout({required this.data, required this.wide});
+  const _CockpitLayout({
+    required this.data,
+    required this.wide,
+    this.hidden = const {},
+  });
 
   final CockpitData data;
   final bool wide;
+  final Set<String> hidden;
+
+  List<(int, Widget)> _visible(List<(String, int, Widget)> tiles) => [
+    for (final (key, span, tile) in tiles)
+      if (!hidden.contains(key)) (span, tile),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -1129,16 +1209,29 @@ class _CockpitLayout extends StatelessWidget {
         columns: 2,
         children: [
           (2, _FreeTile(data: data, large: false)),
-          (1, _SavingsTile(data: data)),
-          (1, _ReviewTile(data: data)),
-          (2, const QuickEntryField()),
-          (2, _DueTile(data: data, limit: 3)),
-          (2, _NetWorthTile(data: data, chartHeight: 70)),
-          (2, _BudgetsTile(data: data, limit: 3)),
-          (2, _SecurityTile(data: data)),
+          ..._visible([
+            ('savings', 1, _SavingsTile(data: data)),
+            ('review', 1, _ReviewTile(data: data)),
+            ('quickEntry', 2, const QuickEntryField()),
+            ('due', 2, _DueTile(data: data, limit: 3)),
+            ('netWorth', 2, _NetWorthTile(data: data, chartHeight: 70)),
+            ('emergency', 1, _EmergencyTile(data: data)),
+            ('goal', 1, _GoalTile(data: data)),
+            ('budgets', 2, _BudgetsTile(data: data, limit: 3)),
+            ('security', 2, _SecurityTile(data: data)),
+          ]),
         ],
       );
     }
+    final lower = _visible([
+      ('cashflow', 2, _CashflowTile(data: data)),
+      ('due', 1, _DueTile(data: data)),
+      ('budgets', 1, _BudgetsTile(data: data)),
+      ('recent', 2, _RecentTile(data: data, limit: 4)),
+      ('emergency', 1, _EmergencyTile(data: data)),
+      ('goal', 1, _GoalTile(data: data)),
+      ('security', 2, _SecurityTile(data: data)),
+    ]);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1146,25 +1239,292 @@ class _CockpitLayout extends StatelessWidget {
           columns: 5,
           children: [
             (2, _FreeTile(data: data)),
-            (1, _NetWorthTile(data: data, chartHeight: 46)),
-            (1, _SavingsTile(data: data)),
-            (1, _ReviewTile(data: data)),
+            ..._visible([
+              ('netWorth', 1, _NetWorthTile(data: data, chartHeight: 46)),
+              ('savings', 1, _SavingsTile(data: data)),
+              ('review', 1, _ReviewTile(data: data)),
+            ]),
           ],
         ),
-        const SizedBox(height: 14),
-        const QuickEntryField(),
-        const SizedBox(height: 14),
-        _Grid(
-          columns: 4,
-          children: [
-            (2, _CashflowTile(data: data)),
-            (1, _DueTile(data: data)),
-            (1, _BudgetsTile(data: data)),
-            (2, _RecentTile(data: data, limit: 4)),
-            (2, _SecurityTile(data: data)),
-          ],
-        ),
+        if (!hidden.contains('quickEntry')) ...[
+          const SizedBox(height: 14),
+          const QuickEntryField(),
+        ],
+        if (lower.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          _Grid(columns: 4, children: lower),
+        ],
       ],
     );
   }
+}
+
+/// Notgroschen: how many months of spending the available money covers.
+class _EmergencyTile extends ConsumerWidget {
+  const _EmergencyTile({required this.data});
+
+  final CockpitData data;
+
+  /// Commonly advised: three to six months of spending in reserve.
+  static const _target = 6.0;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = WealthColors.of(context);
+    final months = emergencyMonths(
+      liquid: data.liquid,
+      averageMonthlyExpenses: data.averageExpenses,
+    );
+    final color = months == null
+        ? colors.muted
+        : months >= _target
+        ? colors.income
+        : months >= 3
+        ? colors.warning
+        : colors.expense;
+    return _Tile(
+      semanticLabel: 'Notgroschen',
+      onTap: () => selectShellDestination(ref, ShellPage.assets),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _Label('Notgroschen'),
+          const SizedBox(height: 6),
+          Text(
+            months == null
+                ? '–'
+                : '${germanNumber(months, months < 10 ? 1 : 0)} Mon.',
+            style: _number(context, 30, color: color),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 6,
+            child: _Progress(
+              value: ((months ?? 0) / _target).clamp(0, 1),
+              color: color,
+              track: colors.neutralSoft,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            months == null
+                ? 'Noch keine Ausgaben zum Vergleich'
+                : months >= _target
+                ? 'Gut abgesichert'
+                : months >= 3
+                ? 'Ziel: 6 Monate'
+                : 'Unter 3 Monaten Ausgaben',
+            style: TextStyle(fontSize: 12, color: colors.muted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Vermögensziel: when net worth reaches a goal the user sets.
+class _GoalTile extends ConsumerStatefulWidget {
+  const _GoalTile({required this.data});
+
+  final CockpitData data;
+
+  @override
+  ConsumerState<_GoalTile> createState() => _GoalTileState();
+}
+
+class _GoalTileState extends ConsumerState<_GoalTile> {
+  double? _goal;
+  double _return = .05;
+  String? _loadedFor;
+
+  String _key(String userId, String name) => 'cockpit.$name.$userId';
+
+  Future<void> _load(String userId) async {
+    final preferences = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _goal = preferences.getDouble(_key(userId, 'netWorthGoal'));
+      _return = preferences.getDouble(_key(userId, 'goalReturn')) ?? .05;
+    });
+  }
+
+  Future<void> _edit() async {
+    final userId = ref.read(currentUserIdProvider);
+    if (userId == null) return;
+    final goalField = TextEditingController(
+      text: _goal == null ? '' : germanNumber(_goal!, 0),
+    );
+    final returnField = TextEditingController(
+      text: germanNumber(_return * 100, 1),
+    );
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Vermögensziel'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: goalField,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Ziel',
+                suffixText: '€',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: returnField,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Erwartete Rendite pro Jahr',
+                suffixText: '%',
+                helperText: 'Für die Prognose, z. B. 5 %',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          if (_goal != null)
+            TextButton(
+              onPressed: () {
+                goalField.text = '';
+                Navigator.pop(context, true);
+              },
+              child: const Text('Ziel entfernen'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Speichern'),
+          ),
+        ],
+      ),
+    );
+    final goal = parseMoney(goalField.text);
+    final yearly = parseAmount(returnField.text);
+    disposeAfterClose(goalField);
+    disposeAfterClose(returnField);
+    if (saved != true) return;
+    final preferences = await SharedPreferences.getInstance();
+    if (goal == null || goal <= 0) {
+      await preferences.remove(_key(userId, 'netWorthGoal'));
+    } else {
+      await preferences.setDouble(_key(userId, 'netWorthGoal'), goal);
+    }
+    if (yearly != null && yearly > -50 && yearly < 50) {
+      await preferences.setDouble(_key(userId, 'goalReturn'), yearly / 100);
+    }
+    if (mounted) await _load(userId);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final userId = ref.watch(currentUserIdProvider);
+    if (userId != null && userId != _loadedFor) {
+      _loadedFor = userId;
+      _load(userId);
+    }
+    final colors = WealthColors.of(context);
+    final data = widget.data;
+    final goal = _goal;
+    if (goal == null) {
+      return _Tile(
+        semanticLabel: 'Vermögensziel festlegen',
+        onTap: _edit,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const _Label('Vermögensziel'),
+            const SizedBox(height: 10),
+            Icon(Icons.flag_outlined, color: colors.muted, size: 28),
+            const SizedBox(height: 6),
+            Text(
+              'Ziel festlegen und sehen, wann du es erreichst',
+              style: TextStyle(fontSize: 12, color: colors.muted),
+            ),
+          ],
+        ),
+      );
+    }
+    final months = monthsToGoal(
+      current: data.netWorth,
+      goal: goal,
+      monthlySaving: data.monthlySaving,
+      annualReturn: _return,
+    );
+    if (months == 0) {
+      final userId = ref.read(currentUserIdProvider);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          celebrateOnce(
+            context,
+            key: 'netWorthGoal.$userId.${goal.round()}',
+            message: 'Vermögensziel ${money(goal)} erreicht!',
+          );
+        }
+      });
+    }
+    final now = DateTime.now();
+    final reachedAt = months == null
+        ? null
+        : DateTime(now.year, now.month + months);
+    return _Tile(
+      semanticLabel: 'Vermögensziel',
+      onTap: _edit,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _Label('Ziel ${_hidden(ref, money(goal))}'),
+          const SizedBox(height: 6),
+          Text(
+            months == 0
+                ? 'Erreicht'
+                : reachedAt == null
+                ? 'Offen'
+                : '${monthNames[reachedAt.month - 1].substring(0, 3)} '
+                      '${reachedAt.year}',
+            style: _number(
+              context,
+              30,
+              color: months == 0 ? colors.income : null,
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 6,
+            child: _Progress(
+              value: (data.netWorth / goal).clamp(0, 1),
+              color: colors.income,
+              track: colors.neutralSoft,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            months == 0
+                ? 'Glückwunsch!'
+                : reachedAt == null
+                ? 'Mit der heutigen Sparrate nicht erreichbar'
+                : 'in ${_durationLabel(months!)}, '
+                      '${germanNumber(_return * 100, 1)} % Rendite',
+            style: TextStyle(fontSize: 12, color: colors.muted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String _durationLabel(int months) {
+  if (months < 12) return months == 1 ? '1 Monat' : '$months Monaten';
+  final years = months / 12;
+  return '${germanNumber(years, years < 10 ? 1 : 0)} Jahren';
 }

@@ -80,7 +80,7 @@ class _AppLoading extends StatelessWidget {
                 height: 72,
                 decoration: BoxDecoration(
                   color: Theme.of(context).colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(22),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusCard),
                 ),
                 child: const Icon(
                   Icons.account_balance_wallet_rounded,

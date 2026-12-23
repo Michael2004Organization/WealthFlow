@@ -95,7 +95,7 @@ Future<void> startBrokerImport(
                   ),
                 ),
                 for (final failure in summary.failures.take(20))
-                  Text('• $failure', style: const TextStyle(fontSize: 13)),
+                  Text('• $failure', style: const TextStyle(fontSize: 12)),
                 if (summary.failures.length > 20)
                   Text('… und ${summary.failures.length - 20} weitere'),
               ],

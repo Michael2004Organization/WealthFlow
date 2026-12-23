@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../app/app_theme.dart';
+import '../../app/app_version.dart';
 import '../../core/providers.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../calendar/calendar_page.dart';
 import '../household/budgets_page.dart';
 import '../household/cashflow_page.dart';
 import '../household/savings_goals_page.dart';
@@ -29,6 +32,7 @@ class _MorePageState extends ConsumerState<MorePage> {
     'calculators',
     'vehicles',
     'budgets',
+    'calendar',
     'cashflow',
     'savingsGoals',
     'standingOrders',
@@ -74,6 +78,13 @@ class _MorePageState extends ConsumerState<MorePage> {
       'Monatliche Grenzen je Kategorie',
       Icons.donut_large_rounded,
       BudgetsPage(),
+    ),
+    _MoreDestination(
+      'calendar',
+      'Kalender',
+      'Buchungen, Fälliges und Dividenden je Tag',
+      Icons.calendar_month_rounded,
+      CalendarPage(),
     ),
     _MoreDestination(
       'cashflow',
@@ -243,7 +254,9 @@ class _MorePageState extends ConsumerState<MorePage> {
                           width: width,
                           child: Card(
                             child: InkWell(
-                              borderRadius: BorderRadius.circular(20),
+                              borderRadius: BorderRadius.circular(
+                                AppTheme.radiusCard,
+                              ),
                               onTap: () => _open(indexed.$2),
                               child: Padding(
                                 padding: const EdgeInsets.all(16),
@@ -319,6 +332,14 @@ class _MorePageState extends ConsumerState<MorePage> {
                     ],
                   );
                 },
+              ),
+              const SizedBox(height: 24),
+              Text(
+                'WealthFlow $appVersion',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: WealthColors.of(context).muted,
+                ),
               ),
             ],
           ),

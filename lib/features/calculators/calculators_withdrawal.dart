@@ -152,65 +152,69 @@ class _WithdrawalCalculatorState extends State<_WithdrawalCalculator> {
           ),
           const SizedBox(height: 10),
           Expanded(
-            child: LineChart(
-              LineChartData(
-                minY: 0,
-                borderData: FlBorderData(show: false),
-                gridData: FlGridData(
-                  drawVerticalLine: false,
-                  getDrawingHorizontalLine: (_) => FlLine(
-                    color: Theme.of(context).dividerColor.withValues(alpha: .2),
-                  ),
-                ),
-                titlesData: FlTitlesData(
-                  leftTitles: const AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
-                  ),
-                  rightTitles: const AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
-                  ),
-                  topTitles: const AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
-                  ),
-                  bottomTitles: AxisTitles(
-                    axisNameWidget: const Text('Jahre'),
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      reservedSize: 28,
-                      interval: (chartMonths / 12 / 5).clamp(1, 20).toDouble(),
-                    ),
-                  ),
-                ),
-                lineTouchData: LineTouchData(
-                  touchTooltipData: LineTouchTooltipData(
-                    getTooltipItems: (spots) => spots
-                        .map(
-                          (spot) => LineTooltipItem(
-                            '${germanNumber(spot.x, 1)} Jahre\n${money(spot.y)}',
-                            const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        )
-                        .toList(),
-                  ),
-                ),
-                lineBarsData: [
-                  LineChartBarData(
-                    spots: remaining,
-                    isCurved: true,
-                    barWidth: 4,
-                    color: Theme.of(context).colorScheme.primary,
-                    dotData: const FlDotData(show: false),
-                    belowBarData: BarAreaData(
-                      show: true,
+            child: ChartReveal(
+              child: LineChart(
+                LineChartData(
+                  minY: 0,
+                  borderData: FlBorderData(show: false),
+                  gridData: FlGridData(
+                    drawVerticalLine: false,
+                    getDrawingHorizontalLine: (_) => FlLine(
                       color: Theme.of(
                         context,
-                      ).colorScheme.primary.withValues(alpha: .16),
+                      ).dividerColor.withValues(alpha: .2),
                     ),
                   ),
-                ],
+                  titlesData: FlTitlesData(
+                    leftTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
+                    ),
+                    rightTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
+                    ),
+                    topTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
+                    ),
+                    bottomTitles: AxisTitles(
+                      axisNameWidget: const Text('Jahre'),
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        reservedSize: 28,
+                        interval: (chartMonths / 12 / 5)
+                            .clamp(1, 20)
+                            .toDouble(),
+                      ),
+                    ),
+                  ),
+                  lineTouchData: LineTouchData(
+                    touchTooltipData: LineTouchTooltipData(
+                      getTooltipColor: (_) => chartTooltipColor(context),
+                      getTooltipItems: (spots) => spots
+                          .map(
+                            (spot) => LineTooltipItem(
+                              '${germanNumber(spot.x, 1)} Jahre\n${money(spot.y)}',
+                              chartTooltipStyle(context),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                  ),
+                  lineBarsData: [
+                    LineChartBarData(
+                      spots: remaining,
+                      isCurved: true,
+                      barWidth: 4,
+                      color: Theme.of(context).colorScheme.primary,
+                      dotData: const FlDotData(show: false),
+                      belowBarData: BarAreaData(
+                        show: true,
+                        gradient: chartAreaGradient(
+                          Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

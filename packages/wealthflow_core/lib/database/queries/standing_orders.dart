@@ -47,6 +47,19 @@ extension StandingOrderQueries on AppDatabase {
     _schedulePersist(userId);
   }
 
+  /// Brings back a row removed with [deleteStandingOrder] (undo).
+  Future<void> restoreStandingOrder(String id, String userId) async {
+    await (update(
+      standingOrders,
+    )..where((row) => row.id.equals(id) & row.userId.equals(userId))).write(
+      StandingOrdersCompanion(
+        deletedAt: const Value(null),
+        updatedAt: Value(DateTime.now().toUtc()),
+      ),
+    );
+    _schedulePersist(userId);
+  }
+
   /// Creates the bookings of every order that came due up to [today].
   ///
   /// Booking ids are derived from the order and the due date, so two devices

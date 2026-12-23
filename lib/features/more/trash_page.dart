@@ -33,8 +33,7 @@ class TrashPage extends ConsumerWidget {
               const SizedBox(height: 16),
               Expanded(
                 child: deleted.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
+                  loading: () => const LoadingPlaceholder(),
                   error: (error, _) => LoadErrorMessage(
                     'Papierkorb konnte nicht geladen werden',
                     error: error,

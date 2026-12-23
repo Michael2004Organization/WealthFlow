@@ -1002,9 +1002,11 @@ class _InvestmentEditorState extends State<_InvestmentEditor> {
       fillColor: readOnly
           ? Theme.of(context).colorScheme.surfaceContainerHighest
           : Theme.of(context).colorScheme.surfaceContainerLowest,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+      ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
         borderSide: BorderSide(
           color: readOnly
               ? Theme.of(context).dividerColor.withValues(alpha: .35)

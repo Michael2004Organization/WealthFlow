@@ -398,7 +398,9 @@ Future<void> _showScheduleEditor(
                           color: Theme.of(
                             context,
                           ).colorScheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(
+                            AppTheme.radiusControl,
+                          ),
                         ),
                         child: Padding(
                           padding: const EdgeInsets.all(12),

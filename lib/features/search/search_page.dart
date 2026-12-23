@@ -98,7 +98,7 @@ class _SearchPanelState extends ConsumerState<_SearchPanel> {
                         Navigator.pop(context, results.first);
                       }
                     },
-                    style: const TextStyle(fontSize: 17),
+                    style: const TextStyle(fontSize: 16),
                     decoration: const InputDecoration(
                       hintText: 'Suchen, buchen oder Befehl …',
                       border: InputBorder.none,
@@ -173,7 +173,9 @@ class _SearchPanelState extends ConsumerState<_SearchPanel> {
                         ),
                       ListTile(
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(
+                            AppTheme.radiusControl,
+                          ),
                         ),
                         leading: IconTile(icon: result.icon, size: 36),
                         title: Text(

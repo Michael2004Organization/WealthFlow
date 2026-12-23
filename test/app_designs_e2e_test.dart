@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wealthflow/app/app_shell.dart';
 import 'package:wealthflow/app/app_theme.dart';
+import 'package:wealthflow/core/notifications/notification_service.dart';
 import 'package:wealthflow/core/providers.dart';
 import 'package:wealthflow/core/security/secure_session_store.dart';
 import 'package:wealthflow_core/database/app_database.dart';
@@ -114,6 +115,7 @@ Future<ProviderContainer> _pumpApp(
       databaseProvider.overrideWithValue(database),
       currentUserIdProvider.overrideWithValue(_userId),
       secureSessionStoreProvider.overrideWithValue(SecureSessionStore()),
+      notificationServiceProvider.overrideWithValue(_SilentNotifications()),
     ],
   );
   // Unmount the app first so its stream listeners end; only then can the
@@ -145,6 +147,22 @@ Future<ProviderContainer> _pumpApp(
   return container;
 }
 
+/// No platform notifications in widget tests.
+class _SilentNotifications extends NotificationService {
+  @override
+  Future<void> initialize() async {}
+
+  @override
+  Future<void> cancel(String id) async {}
+
+  @override
+  Future<void> schedule({
+    required String id,
+    required String title,
+    required DateTime scheduledAt,
+  }) async {}
+}
+
 Brightness _currentBrightness(WidgetTester tester) =>
     Theme.of(tester.element(find.byType(AppShell))).brightness;
 
@@ -174,6 +192,51 @@ void main() {
           findsWidgets,
         );
         expect(find.byTooltip('Beträge verbergen'), findsOneWidget);
+
+        // Every main section builds without layout errors.
+        final sections = size.width < 600
+            ? const ['Konten', 'Haushalt', 'Mehr']
+            : const [
+                'Konten & Depot',
+                'Haushalt',
+                'Statistik',
+                'Rechner',
+                'Fahrzeuge',
+                'Mehr',
+              ];
+        for (final section in sections) {
+          await tester.tap(find.text(section).first);
+          for (var i = 0; i < 10; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+          expect(tester.takeException(), isNull, reason: section);
+        }
+        {
+          // Pages under "Mehr"; phones also reach the tools there.
+          for (final page
+              in size.width < 600
+                  ? const [
+                      'Statistik',
+                      'Rechner',
+                      'Fahrzeuge',
+                      'Kalender',
+                      'Budgets',
+                      'Stammdaten',
+                      'Account',
+                    ]
+                  : const ['Kalender', 'Budgets']) {
+            await tester.tap(find.text(page).first);
+            for (var i = 0; i < 10; i++) {
+              await tester.pump(const Duration(milliseconds: 100));
+            }
+            expect(tester.takeException(), isNull, reason: page);
+            final back = find.byTooltip('Zurück');
+            await tester.tap(
+              back.evaluate().isNotEmpty ? back.first : find.text('Mehr').last,
+            );
+            await tester.pump(const Duration(milliseconds: 300));
+          }
+        }
       });
     }
   }
@@ -287,5 +350,51 @@ void main() {
     await tester.tap(find.byTooltip('Beträge zeigen').first);
     await tester.pump();
     expect(find.textContaining('•••• €'), findsNothing);
+  });
+
+  testWidgets('Strg+3 opens the household book', (tester) async {
+    final database = await _seed('light');
+    addTearDown(() => tester.runAsync(database.close));
+    final container = await _pumpApp(tester, database, const Size(1440, 900));
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(container.read(shellIndexProvider), ShellPage.household);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('swiping a booking left deletes it, with undo', (tester) async {
+    final database = await _seed('light');
+    addTearDown(() => tester.runAsync(database.close));
+    final container = await _pumpApp(tester, database, const Size(390, 844));
+    container.read(shellIndexProvider.notifier).state = ShellPage.household;
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    await tester.drag(find.text('Rewe'), const Offset(-300, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Löschen'));
+    // The delete reads the reminders from the database before it offers undo.
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    Future<List<LedgerEntry>> entries() async => (await tester.runAsync(
+      () => database.watchLedgerEntries(_userId).first,
+    ))!;
+    expect((await entries()).where((e) => e.id == 'food'), isEmpty);
+
+    await tester.tap(find.text('Rückgängig'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect((await entries()).where((e) => e.id == 'food'), hasLength(1));
+    expect(tester.takeException(), isNull);
   });
 }

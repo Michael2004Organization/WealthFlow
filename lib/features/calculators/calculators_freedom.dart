@@ -276,70 +276,70 @@ class _FreedomCalculatorState extends ConsumerState<_FreedomCalculator> {
           ),
           const SizedBox(height: 16),
           Expanded(
-            child: LineChart(
-              LineChartData(
-                borderData: FlBorderData(show: false),
-                gridData: FlGridData(
-                  drawVerticalLine: false,
-                  getDrawingHorizontalLine: (_) => FlLine(
-                    color: Theme.of(
-                      context,
-                    ).dividerColor.withValues(alpha: .22),
-                  ),
-                ),
-                titlesData: const FlTitlesData(
-                  leftTitles: AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
-                  ),
-                  topTitles: AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
-                  ),
-                  rightTitles: AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
-                  ),
-                  bottomTitles: AxisTitles(
-                    sideTitles: SideTitles(showTitles: true),
-                  ),
-                ),
-                lineTouchData: LineTouchData(
-                  touchTooltipData: LineTouchTooltipData(
-                    getTooltipItems: (spots) => spots
-                        .map(
-                          (spot) => LineTooltipItem(
-                            (spot.barIndex == 0 ? 'Vermögen: ' : 'Ziel: ') +
-                                money(spot.y),
-                            const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        )
-                        .toList(),
-                  ),
-                ),
-                lineBarsData: [
-                  LineChartBarData(
-                    spots: capitalSpots,
-                    isCurved: true,
-                    barWidth: 4,
-                    color: Theme.of(context).colorScheme.primary,
-                    dotData: const FlDotData(show: false),
-                    belowBarData: BarAreaData(
-                      show: true,
+            child: ChartReveal(
+              child: LineChart(
+                LineChartData(
+                  borderData: FlBorderData(show: false),
+                  gridData: FlGridData(
+                    drawVerticalLine: false,
+                    getDrawingHorizontalLine: (_) => FlLine(
                       color: Theme.of(
                         context,
-                      ).colorScheme.primary.withValues(alpha: .14),
+                      ).dividerColor.withValues(alpha: .22),
                     ),
                   ),
-                  if (target.isFinite)
-                    LineChartBarData(
-                      spots: targetSpots,
-                      barWidth: 2,
-                      color: WealthColors.of(context).expense,
-                      dashArray: [8, 5],
-                      dotData: const FlDotData(show: false),
+                  titlesData: const FlTitlesData(
+                    leftTitles: AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
                     ),
-                ],
+                    topTitles: AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
+                    ),
+                    rightTitles: AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
+                    ),
+                    bottomTitles: AxisTitles(
+                      sideTitles: SideTitles(showTitles: true),
+                    ),
+                  ),
+                  lineTouchData: LineTouchData(
+                    touchTooltipData: LineTouchTooltipData(
+                      getTooltipColor: (_) => chartTooltipColor(context),
+                      getTooltipItems: (spots) => spots
+                          .map(
+                            (spot) => LineTooltipItem(
+                              (spot.barIndex == 0 ? 'Vermögen: ' : 'Ziel: ') +
+                                  money(spot.y),
+                              chartTooltipStyle(context),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                  ),
+                  lineBarsData: [
+                    LineChartBarData(
+                      spots: capitalSpots,
+                      isCurved: true,
+                      barWidth: 4,
+                      color: Theme.of(context).colorScheme.primary,
+                      dotData: const FlDotData(show: false),
+                      belowBarData: BarAreaData(
+                        show: true,
+                        gradient: chartAreaGradient(
+                          Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                    ),
+                    if (target.isFinite)
+                      LineChartBarData(
+                        spots: targetSpots,
+                        barWidth: 2,
+                        color: WealthColors.of(context).expense,
+                        dashArray: [8, 5],
+                        dotData: const FlDotData(show: false),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),

@@ -8,6 +8,7 @@ import 'package:wealthflow_core/finance/budget_period.dart';
 import 'package:wealthflow_core/finance/currency_conversion.dart';
 
 import '../../app/app_theme.dart';
+import '../../core/category_style.dart';
 import '../../core/providers.dart';
 import '../../core/widgets/common_widgets.dart';
 
@@ -616,7 +617,7 @@ class _AccountsChart extends StatelessWidget {
         ),
       ),
       child: accounts.isEmpty
-          ? const Center(child: Text('Noch keine Kontodaten'))
+          ? const InlineEmpty(text: 'Noch keine Kontodaten')
           : Column(
               children: [
                 Expanded(
@@ -699,7 +700,7 @@ class _PortfolioChart extends ConsumerWidget {
         ),
       ),
       child: visible.isEmpty
-          ? const Center(child: Text('Noch keine Portfoliodaten'))
+          ? const InlineEmpty(text: 'Noch keine Portfoliodaten')
           : _PositionBars(investments: visible.take(6).toList()),
     );
   }
@@ -808,7 +809,7 @@ class _CategoryChart extends StatelessWidget {
         ),
       ),
       child: sorted.isEmpty
-          ? const Center(child: Text('Noch keine Ausgaben'))
+          ? const InlineEmpty(text: 'Noch keine Ausgaben')
           : PieChart(
               PieChartData(
                 centerSpaceRadius: 48,
@@ -819,12 +820,10 @@ class _CategoryChart extends StatelessWidget {
                       title:
                           '${sorted[index].key}\n${money(sorted[index].value)}',
                       radius: 64,
-                      color: WealthColors.of(
-                        context,
-                      ).chart[index % WealthColors.of(context).chart.length],
+                      color: CategoryStyle.color(context, sorted[index].key),
                       titleStyle: const TextStyle(
                         color: Colors.white,
-                        fontSize: 9,
+                        fontSize: 11,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -947,100 +946,100 @@ class _CashflowChartState extends State<_CashflowChart> {
                     : count * 92.0;
                 final chart = SizedBox(
                   width: chartWidth,
-                  child: BarChart(
-                    BarChartData(
-                      barTouchData: BarTouchData(
-                        enabled: true,
-                        touchTooltipData: BarTouchTooltipData(
-                          getTooltipItem: (group, groupIndex, rod, rodIndex) {
-                            final date = periods[group.x];
-                            final label = rodIndex == 0
-                                ? 'Einnahmen'
-                                : 'Ausgaben';
-                            return BarTooltipItem(
-                              '${monthNames[date.month - 1]} ${date.year}\n'
-                              '$label: ${money(rod.toY)}',
-                              const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                      borderData: FlBorderData(show: false),
-                      gridData: FlGridData(
-                        drawVerticalLine: false,
-                        getDrawingHorizontalLine: (_) => FlLine(
-                          color: Theme.of(
-                            context,
-                          ).dividerColor.withValues(alpha: .18),
-                        ),
-                      ),
-                      titlesData: FlTitlesData(
-                        leftTitles: AxisTitles(
-                          sideTitles: SideTitles(
-                            showTitles: true,
-                            reservedSize: 54,
-                            getTitlesWidget: (value, meta) => Text(
-                              hideAmounts
-                                  ? '•••'
-                                  : NumberFormat.compactCurrency(
-                                      locale: 'de_DE',
-                                      symbol: '€',
-                                      decimalDigits: 0,
-                                    ).format(value),
-                              style: Theme.of(context).textTheme.labelSmall,
-                            ),
-                          ),
-                        ),
-                        topTitles: const AxisTitles(
-                          sideTitles: SideTitles(showTitles: false),
-                        ),
-                        rightTitles: const AxisTitles(
-                          sideTitles: SideTitles(showTitles: false),
-                        ),
-                        bottomTitles: AxisTitles(
-                          sideTitles: SideTitles(
-                            showTitles: true,
-                            reservedSize: 26,
-                            getTitlesWidget: (value, meta) {
-                              final index = value.toInt();
-                              if (index < 0 || index >= periods.length) {
-                                return const SizedBox.shrink();
-                              }
-                              final date = periods[index];
-                              return Padding(
-                                padding: const EdgeInsets.only(top: 5),
-                                child: Text(
-                                  monthNames[date.month - 1].substring(0, 3),
-                                ),
+                  child: ChartReveal(
+                    child: BarChart(
+                      BarChartData(
+                        barTouchData: BarTouchData(
+                          enabled: true,
+                          touchTooltipData: BarTouchTooltipData(
+                            getTooltipColor: (_) => chartTooltipColor(context),
+                            getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                              final date = periods[group.x];
+                              final label = rodIndex == 0
+                                  ? 'Einnahmen'
+                                  : 'Ausgaben';
+                              return BarTooltipItem(
+                                '${monthNames[date.month - 1]} ${date.year}\n'
+                                '$label: ${money(rod.toY)}',
+                                chartTooltipStyle(context),
                               );
                             },
                           ),
                         ),
-                      ),
-                      barGroups: [
-                        for (var i = 0; i < count; i++)
-                          BarChartGroupData(
-                            x: i,
-                            barsSpace: 3,
-                            barRods: [
-                              BarChartRodData(
-                                toY: income[i],
-                                width: 14,
-                                color: WealthColors.of(context).income,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              BarChartRodData(
-                                toY: expense[i],
-                                width: 14,
-                                color: WealthColors.of(context).expense,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                            ],
+                        borderData: FlBorderData(show: false),
+                        gridData: FlGridData(
+                          drawVerticalLine: false,
+                          getDrawingHorizontalLine: (_) => FlLine(
+                            color: Theme.of(
+                              context,
+                            ).dividerColor.withValues(alpha: .18),
                           ),
-                      ],
+                        ),
+                        titlesData: FlTitlesData(
+                          leftTitles: AxisTitles(
+                            sideTitles: SideTitles(
+                              showTitles: true,
+                              reservedSize: 54,
+                              getTitlesWidget: (value, meta) => Text(
+                                hideAmounts
+                                    ? '•••'
+                                    : NumberFormat.compactCurrency(
+                                        locale: 'de_DE',
+                                        symbol: '€',
+                                        decimalDigits: 0,
+                                      ).format(value),
+                                style: Theme.of(context).textTheme.labelSmall,
+                              ),
+                            ),
+                          ),
+                          topTitles: const AxisTitles(
+                            sideTitles: SideTitles(showTitles: false),
+                          ),
+                          rightTitles: const AxisTitles(
+                            sideTitles: SideTitles(showTitles: false),
+                          ),
+                          bottomTitles: AxisTitles(
+                            sideTitles: SideTitles(
+                              showTitles: true,
+                              reservedSize: 26,
+                              getTitlesWidget: (value, meta) {
+                                final index = value.toInt();
+                                if (index < 0 || index >= periods.length) {
+                                  return const SizedBox.shrink();
+                                }
+                                final date = periods[index];
+                                return Padding(
+                                  padding: const EdgeInsets.only(top: 5),
+                                  child: Text(
+                                    monthNames[date.month - 1].substring(0, 3),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                        barGroups: [
+                          for (var i = 0; i < count; i++)
+                            BarChartGroupData(
+                              x: i,
+                              barsSpace: 3,
+                              barRods: [
+                                BarChartRodData(
+                                  toY: income[i],
+                                  width: 14,
+                                  color: WealthColors.of(context).income,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                BarChartRodData(
+                                  toY: expense[i],
+                                  width: 14,
+                                  color: WealthColors.of(context).expense,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                              ],
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 );
@@ -1059,7 +1058,7 @@ class _CashflowChartState extends State<_CashflowChart> {
           ),
           const SizedBox(height: 8),
           SizedBox(
-            height: 92,
+            height: 112,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               reverse: false,
@@ -1131,7 +1130,7 @@ class _VehicleCostChart extends StatelessWidget {
     return _ChartCard(
       title: 'Fahrzeugkosten',
       child: sorted.isEmpty
-          ? const Center(child: Text('Noch keine Fahrzeugkosten'))
+          ? const InlineEmpty(text: 'Noch keine Fahrzeugkosten')
           : ListView.separated(
               itemCount: sorted.length,
               separatorBuilder: (_, _) => const SizedBox(height: 12),

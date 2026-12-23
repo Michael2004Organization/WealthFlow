@@ -43,7 +43,7 @@ class _DividendsPageState extends ConsumerState<DividendsPage> {
   Widget build(BuildContext context) {
     final investments = ref.watch(investmentsProvider);
     return investments.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const LoadingPlaceholder(),
       error: (error, _) => Center(
         child: Text('Dividenden konnten nicht geladen werden: $error'),
       ),
@@ -882,66 +882,69 @@ class _AnnualDividendChart extends StatelessWidget {
       0,
       (max, value) => value > max ? value : max,
     );
-    return BarChart(
-      BarChartData(
-        maxY: maximum <= 0 ? 1 : maximum * 1.2,
-        borderData: FlBorderData(show: false),
-        gridData: FlGridData(
-          drawVerticalLine: false,
-          getDrawingHorizontalLine: (_) => FlLine(
-            color: Theme.of(context).dividerColor.withValues(alpha: .2),
+    return ChartReveal(
+      child: BarChart(
+        BarChartData(
+          maxY: maximum <= 0 ? 1 : maximum * 1.2,
+          borderData: FlBorderData(show: false),
+          gridData: FlGridData(
+            drawVerticalLine: false,
+            getDrawingHorizontalLine: (_) => FlLine(
+              color: Theme.of(context).dividerColor.withValues(alpha: .2),
+            ),
           ),
-        ),
-        titlesData: FlTitlesData(
-          leftTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
-          ),
-          rightTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
-          ),
-          topTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
-          ),
-          bottomTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              getTitlesWidget: (value, meta) => Padding(
-                padding: const EdgeInsets.only(top: 6),
-                // Phones show "J F M …" so twelve labels fit side by side.
-                child: Text(
-                  MediaQuery.sizeOf(context).width < 600
-                      ? monthNames[value.toInt()].substring(0, 1)
-                      : monthNames[value.toInt()].substring(0, 3),
-                  style: const TextStyle(fontSize: 12),
+          titlesData: FlTitlesData(
+            leftTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
+            rightTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
+            topTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
+            bottomTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                getTitlesWidget: (value, meta) => Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  // Phones show "J F M …" so twelve labels fit side by side.
+                  child: Text(
+                    MediaQuery.sizeOf(context).width < 600
+                        ? monthNames[value.toInt()].substring(0, 1)
+                        : monthNames[value.toInt()].substring(0, 3),
+                    style: const TextStyle(fontSize: 12),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-        barTouchData: BarTouchData(
-          touchTooltipData: BarTouchTooltipData(
-            getTooltipItem: (group, groupIndex, rod, rodIndex) => BarTooltipItem(
-              '${monthNames[group.x]}\n${money(rod.toY, currency: baseCurrency)}',
-              const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+          barTouchData: BarTouchData(
+            touchTooltipData: BarTouchTooltipData(
+              getTooltipColor: (_) => chartTooltipColor(context),
+              getTooltipItem: (group, groupIndex, rod, rodIndex) => BarTooltipItem(
+                '${monthNames[group.x]}\n${money(rod.toY, currency: baseCurrency)}',
+                chartTooltipStyle(context),
+              ),
             ),
           ),
-        ),
-        barGroups: [
-          for (var index = 0; index < values.length; index++)
-            BarChartGroupData(
-              x: index,
-              barRods: [
-                BarChartRodData(
-                  toY: values[index],
-                  width: 18,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(6),
+          barGroups: [
+            for (var index = 0; index < values.length; index++)
+              BarChartGroupData(
+                x: index,
+                barRods: [
+                  BarChartRodData(
+                    toY: values[index],
+                    width: 18,
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(6),
+                    ),
+                    color: Theme.of(context).colorScheme.primary,
                   ),
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-              ],
-            ),
-        ],
+                ],
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -1075,7 +1078,7 @@ class _DividendHero extends StatelessWidget {
               money(yearly, currency: baseCurrency),
               style: Theme.of(context).textTheme.displaySmall?.copyWith(
                 fontWeight: FontWeight.w800,
-                fontSize: 36,
+                fontSize: 34,
                 letterSpacing: -.5,
               ),
             ),
@@ -1083,7 +1086,7 @@ class _DividendHero extends StatelessWidget {
             Text(
               '≈ ${money(yearly / 12, currency: baseCurrency)} pro Monat',
               style: TextStyle(
-                fontSize: 13,
+                fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: colors.income,
               ),
@@ -1102,7 +1105,7 @@ class _DividendHero extends StatelessWidget {
             const SizedBox(height: 8),
             Divider(height: 1, color: colors.border),
             InkWell(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppTheme.radiusControl),
               onTap: onTaxTap,
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
@@ -1189,7 +1192,7 @@ class _DividendGoal extends ConsumerWidget {
     final progress = (monthly / goal).clamp(0.0, 1.0);
     final reached = monthly >= goal;
     return InkWell(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(AppTheme.radiusControl),
       onTap: () => _editGoal(context, ref, goal),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
@@ -1212,7 +1215,7 @@ class _DividendGoal extends ConsumerWidget {
                         : '${money(monthly, currency: currency)} von '
                               '${money(goal, currency: currency)} im Monat · '
                               'noch ${money(goal - monthly, currency: currency)}',
-                    style: const TextStyle(fontSize: 13),
+                    style: const TextStyle(fontSize: 12),
                   ),
                 ),
                 Text(

@@ -102,67 +102,68 @@ class _MonthlyChartState extends State<_MonthlyChart> {
                       : _months * 82.0;
                   final chart = SizedBox(
                     width: chartWidth,
-                    child: BarChart(
-                      BarChartData(
-                        maxY: maxValue <= 0 ? 100 : maxValue * 1.2,
-                        borderData: FlBorderData(show: false),
-                        gridData: const FlGridData(show: false),
-                        barTouchData: BarTouchData(
-                          enabled: true,
-                          touchTooltipData: BarTouchTooltipData(
-                            getTooltipItem:
-                                (group, groupIndex, rod, rodIndex) =>
-                                    BarTooltipItem(
-                                      money(rod.toY),
-                                      const TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w700,
+                    child: ChartReveal(
+                      child: BarChart(
+                        BarChartData(
+                          maxY: maxValue <= 0 ? 100 : maxValue * 1.2,
+                          borderData: FlBorderData(show: false),
+                          gridData: const FlGridData(show: false),
+                          barTouchData: BarTouchData(
+                            enabled: true,
+                            touchTooltipData: BarTouchTooltipData(
+                              getTooltipColor: (_) =>
+                                  chartTooltipColor(context),
+                              getTooltipItem:
+                                  (group, groupIndex, rod, rodIndex) =>
+                                      BarTooltipItem(
+                                        money(rod.toY),
+                                        chartTooltipStyle(context),
                                       ),
-                                    ),
-                          ),
-                        ),
-                        titlesData: FlTitlesData(
-                          topTitles: const AxisTitles(
-                            sideTitles: SideTitles(showTitles: false),
-                          ),
-                          rightTitles: const AxisTitles(
-                            sideTitles: SideTitles(showTitles: false),
-                          ),
-                          leftTitles: const AxisTitles(
-                            sideTitles: SideTitles(showTitles: false),
-                          ),
-                          bottomTitles: AxisTitles(
-                            sideTitles: SideTitles(
-                              showTitles: true,
-                              reservedSize: 34,
-                              getTitlesWidget: (value, meta) {
-                                final date = DateTime(
-                                  currentMonth.year,
-                                  currentMonth.month -
-                                      (_months - 1 - value.toInt()),
-                                );
-                                return Padding(
-                                  padding: const EdgeInsets.only(top: 8),
-                                  child: Text(shortMonthName(date)),
-                                );
-                              },
                             ),
                           ),
-                        ),
-                        barGroups: [
-                          for (var index = 0; index < totals.length; index++)
-                            BarChartGroupData(
-                              x: index,
-                              barRods: [
-                                BarChartRodData(
-                                  toY: totals[index],
-                                  width: 20,
-                                  color: WealthColors.of(context).expense,
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                              ],
+                          titlesData: FlTitlesData(
+                            topTitles: const AxisTitles(
+                              sideTitles: SideTitles(showTitles: false),
                             ),
-                        ],
+                            rightTitles: const AxisTitles(
+                              sideTitles: SideTitles(showTitles: false),
+                            ),
+                            leftTitles: const AxisTitles(
+                              sideTitles: SideTitles(showTitles: false),
+                            ),
+                            bottomTitles: AxisTitles(
+                              sideTitles: SideTitles(
+                                showTitles: true,
+                                reservedSize: 34,
+                                getTitlesWidget: (value, meta) {
+                                  final date = DateTime(
+                                    currentMonth.year,
+                                    currentMonth.month -
+                                        (_months - 1 - value.toInt()),
+                                  );
+                                  return Padding(
+                                    padding: const EdgeInsets.only(top: 8),
+                                    child: Text(shortMonthName(date)),
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
+                          barGroups: [
+                            for (var index = 0; index < totals.length; index++)
+                              BarChartGroupData(
+                                x: index,
+                                barRods: [
+                                  BarChartRodData(
+                                    toY: totals[index],
+                                    width: 20,
+                                    color: WealthColors.of(context).expense,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                ],
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   );
@@ -205,7 +206,7 @@ class _MonthSwitcher extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
         border: Border.all(color: WealthColors.of(context).border),
       ),
       child: Row(

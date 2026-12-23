@@ -66,6 +66,19 @@ extension BudgetQueries on AppDatabase {
     );
     _schedulePersist(userId);
   }
+
+  /// Brings back a row removed with [deleteCategoryBudget] (undo).
+  Future<void> restoreCategoryBudget(String id, String userId) async {
+    await (update(
+      categoryBudgets,
+    )..where((row) => row.id.equals(id) & row.userId.equals(userId))).write(
+      CategoryBudgetsCompanion(
+        deletedAt: const Value(null),
+        updatedAt: Value(DateTime.now().toUtc()),
+      ),
+    );
+    _schedulePersist(userId);
+  }
 }
 
 /// What the budget editor hands to [BudgetQueries.saveCategoryBudget].
