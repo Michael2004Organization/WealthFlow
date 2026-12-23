@@ -40,6 +40,7 @@ class DashboardPage extends ConsumerStatefulWidget {
 
 class _DashboardPageState extends ConsumerState<DashboardPage> {
   final _seenAlerts = <String>{};
+  Set<String> _hiddenTiles = {};
   static const _defaultCardOrder = [
     'portfolio',
     'dividends',
@@ -316,6 +317,11 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                         tooltip: 'Suchen',
                       ),
                     if (width < desktopBreakpoint) const DesignSwitcher(),
+                    IconButton(
+                      onPressed: _customizeTiles,
+                      icon: const Icon(Icons.dashboard_customize_outlined),
+                      tooltip: 'Kacheln anpassen',
+                    ),
                     _MonthSwitcher(
                       month: _selectedMonth,
                       onChanged: (value) =>
@@ -324,7 +330,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                   ],
                 ),
               ),
-              Cockpit(data: cockpit),
+              Cockpit(data: cockpit, hidden: _hiddenTiles),
               const SizedBox(height: 16),
               // Below the main figures: answering it is a task, not the first
               // thing to read. "Zu prüfen" in the cockpit points here.
@@ -817,6 +823,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         ..addAll(
           preferences.getStringList('dashboard.seenAlerts.$userId') ?? const [],
         );
+      _hiddenTiles = {
+        ...?preferences.getStringList('cockpit.hiddenTiles.$userId'),
+      };
       _sortMode =
           preferences.getString('dashboard.sortMode.$userId') ?? 'default';
       if (storedOrder != null) {
@@ -836,6 +845,22 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     await preferences.setStringList(
       'dashboard.cardOrder.$userId',
       _customOrder,
+    );
+  }
+
+  Future<void> _customizeTiles() async {
+    final hidden = await showDialog<Set<String>>(
+      context: context,
+      builder: (context) => _TilePicker(hidden: _hiddenTiles),
+    );
+    if (hidden == null || !mounted) return;
+    setState(() => _hiddenTiles = hidden);
+    final userId = ref.read(currentUserIdProvider);
+    if (userId == null) return;
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setStringList(
+      'cockpit.hiddenTiles.$userId',
+      hidden.toList(),
     );
   }
 
@@ -906,6 +931,52 @@ class _CardMoveControls extends StatelessWidget {
         visualDensity: VisualDensity.compact,
         onPressed: canMoveDown ? onMoveDown : null,
         icon: const Icon(Icons.keyboard_arrow_down_rounded),
+      ),
+    ],
+  );
+}
+
+/// Checklist of cockpit tiles: unticked ones are hidden.
+class _TilePicker extends StatefulWidget {
+  const _TilePicker({required this.hidden});
+
+  final Set<String> hidden;
+
+  @override
+  State<_TilePicker> createState() => _TilePickerState();
+}
+
+class _TilePickerState extends State<_TilePicker> {
+  late final _hidden = {...widget.hidden};
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Kacheln anpassen'),
+    content: SizedBox(
+      width: 360,
+      child: ListView(
+        shrinkWrap: true,
+        children: [
+          for (final MapEntry(:key, :value) in cockpitTiles.entries)
+            CheckboxListTile(
+              value: !_hidden.contains(key),
+              title: Text(value),
+              contentPadding: EdgeInsets.zero,
+              onChanged: (shown) => setState(
+                () => shown == true ? _hidden.remove(key) : _hidden.add(key),
+              ),
+            ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => setState(_hidden.clear),
+        child: const Text('Alle zeigen'),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.pop(context, _hidden),
+        child: const Text('Fertig'),
       ),
     ],
   );

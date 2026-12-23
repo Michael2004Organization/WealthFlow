@@ -774,6 +774,32 @@ class _LoadingPlaceholderState extends State<LoadingPlaceholder>
 }
 
 /// A small "nothing here yet" note inside a card or chart.
+/// Swiping sideways over [child] moves one month back or forward, like the
+/// arrow buttons next to the month name. [onNext] null means no later month.
+class MonthSwipe extends StatelessWidget {
+  const MonthSwipe({
+    required this.onPrevious,
+    required this.onNext,
+    required this.child,
+    super.key,
+  });
+
+  final VoidCallback onPrevious;
+  final VoidCallback? onNext;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.translucent,
+    onHorizontalDragEnd: (details) {
+      final velocity = details.primaryVelocity ?? 0;
+      if (velocity > 300) onPrevious();
+      if (velocity < -300) onNext?.call();
+    },
+    child: child,
+  );
+}
+
 class InlineEmpty extends StatelessWidget {
   const InlineEmpty({required this.text, this.icon, super.key});
 

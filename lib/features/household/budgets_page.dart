@@ -71,82 +71,97 @@ class _BudgetsPageState extends ConsumerState<BudgetsPage> {
                       entries,
                       _month,
                     );
-                    return ListView(
-                      children: [
-                        Row(
-                          children: [
-                            IconButton(
-                              tooltip: 'Vormonat',
-                              onPressed: () => setState(
-                                () => _month = DateTime(
-                                  _month.year,
-                                  _month.month - 1,
+                    return MonthSwipe(
+                      onPrevious: () => setState(
+                        () => _month = DateTime(_month.year, _month.month - 1),
+                      ),
+                      onNext: _month.isBefore(current)
+                          ? () => setState(
+                              () => _month = DateTime(
+                                _month.year,
+                                _month.month + 1,
+                              ),
+                            )
+                          : null,
+                      child: ListView(
+                        children: [
+                          Row(
+                            children: [
+                              IconButton(
+                                tooltip: 'Vormonat',
+                                onPressed: () => setState(
+                                  () => _month = DateTime(
+                                    _month.year,
+                                    _month.month - 1,
+                                  ),
+                                ),
+                                icon: const Icon(Icons.chevron_left_rounded),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  monthLabel(_month),
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(fontWeight: FontWeight.w700),
                                 ),
                               ),
-                              icon: const Icon(Icons.chevron_left_rounded),
-                            ),
-                            Expanded(
-                              child: Text(
-                                monthLabel(_month),
-                                textAlign: TextAlign.center,
-                                style: Theme.of(context).textTheme.titleMedium
-                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              IconButton(
+                                tooltip: 'Nächster Monat',
+                                onPressed: _month.isBefore(current)
+                                    ? () => setState(
+                                        () => _month = DateTime(
+                                          _month.year,
+                                          _month.month + 1,
+                                        ),
+                                      )
+                                    : null,
+                                icon: const Icon(Icons.chevron_right_rounded),
                               ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          if (progress.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Text(
+                                'In diesem Monat galt noch kein Budget.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: WealthColors.of(context).muted,
+                                ),
+                              ),
+                            )
+                          else ...[
+                            _MonthSummary(
+                              progress: progress,
+                              finished: _month.isBefore(current),
+                              month: _month,
                             ),
-                            IconButton(
-                              tooltip: 'Nächster Monat',
-                              onPressed: _month.isBefore(current)
-                                  ? () => setState(
-                                      () => _month = DateTime(
-                                        _month.year,
-                                        _month.month + 1,
+                            const SizedBox(height: 12),
+                            Card(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8,
+                                ),
+                                child: Column(
+                                  children: [
+                                    for (final item in progress)
+                                      BudgetBar(
+                                        progress: item,
+                                        onTap: () => showBudgetEditor(
+                                          context,
+                                          ref,
+                                          budget: item.budget,
+                                        ),
+                                        onDelete: () => _delete(item.budget),
                                       ),
-                                    )
-                                  : null,
-                              icon: const Icon(Icons.chevron_right_rounded),
+                                  ],
+                                ),
+                              ),
                             ),
                           ],
-                        ),
-                        const SizedBox(height: 8),
-                        if (progress.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Text(
-                              'In diesem Monat galt noch kein Budget.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: WealthColors.of(context).muted,
-                              ),
-                            ),
-                          )
-                        else ...[
-                          _MonthSummary(
-                            progress: progress,
-                            finished: _month.isBefore(current),
-                            month: _month,
-                          ),
-                          const SizedBox(height: 12),
-                          Card(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              child: Column(
-                                children: [
-                                  for (final item in progress)
-                                    BudgetBar(
-                                      progress: item,
-                                      onTap: () => showBudgetEditor(
-                                        context,
-                                        ref,
-                                        budget: item.budget,
-                                      ),
-                                      onDelete: () => _delete(item.budget),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ),
                         ],
-                      ],
+                      ),
                     );
                   },
                 ),

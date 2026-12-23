@@ -144,18 +144,40 @@ class CockpitSecurity {
 
 /// The cockpit: "Frei bis Monatsende" as the eye-catcher, then tiles.
 class Cockpit extends ConsumerWidget {
-  const Cockpit({required this.data, super.key});
+  const Cockpit({required this.data, this.hidden = const {}, super.key});
 
   final CockpitData data;
+
+  /// Keys from [cockpitTiles] the user switched off.
+  final Set<String> hidden;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return LayoutBuilder(
-      builder: (context, constraints) =>
-          _CockpitLayout(data: data, wide: constraints.maxWidth >= 900),
+      builder: (context, constraints) => _CockpitLayout(
+        data: data,
+        wide: constraints.maxWidth >= 900,
+        hidden: hidden,
+      ),
     );
   }
 }
+
+/// Tiles the user can hide, with their names in "Kacheln anpassen".
+/// "Frei bis Monatsende" always stays: it is what the page is for.
+const cockpitTiles = {
+  'savings': 'Sparquote',
+  'review': 'Zu prüfen',
+  'quickEntry': 'Schnelleingabe',
+  'due': 'Fällig',
+  'netWorth': 'Vermögen',
+  'cashflow': 'Cashflow (nur PC)',
+  'recent': 'Letzte Buchungen (nur PC)',
+  'emergency': 'Notgroschen',
+  'goal': 'Vermögensziel',
+  'budgets': 'Budgets',
+  'security': 'Sicherheit',
+};
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -1165,10 +1187,20 @@ class _QuickEntryFieldState extends ConsumerState<QuickEntryField> {
 /// One layout for phone and PC: the filled "Frei" tile first, soft
 /// colored tiles for savings, open tasks and what is due.
 class _CockpitLayout extends StatelessWidget {
-  const _CockpitLayout({required this.data, required this.wide});
+  const _CockpitLayout({
+    required this.data,
+    required this.wide,
+    this.hidden = const {},
+  });
 
   final CockpitData data;
   final bool wide;
+  final Set<String> hidden;
+
+  List<(int, Widget)> _visible(List<(String, int, Widget)> tiles) => [
+    for (final (key, span, tile) in tiles)
+      if (!hidden.contains(key)) (span, tile),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -1177,18 +1209,29 @@ class _CockpitLayout extends StatelessWidget {
         columns: 2,
         children: [
           (2, _FreeTile(data: data, large: false)),
-          (1, _SavingsTile(data: data)),
-          (1, _ReviewTile(data: data)),
-          (2, const QuickEntryField()),
-          (2, _DueTile(data: data, limit: 3)),
-          (2, _NetWorthTile(data: data, chartHeight: 70)),
-          (1, _EmergencyTile(data: data)),
-          (1, _GoalTile(data: data)),
-          (2, _BudgetsTile(data: data, limit: 3)),
-          (2, _SecurityTile(data: data)),
+          ..._visible([
+            ('savings', 1, _SavingsTile(data: data)),
+            ('review', 1, _ReviewTile(data: data)),
+            ('quickEntry', 2, const QuickEntryField()),
+            ('due', 2, _DueTile(data: data, limit: 3)),
+            ('netWorth', 2, _NetWorthTile(data: data, chartHeight: 70)),
+            ('emergency', 1, _EmergencyTile(data: data)),
+            ('goal', 1, _GoalTile(data: data)),
+            ('budgets', 2, _BudgetsTile(data: data, limit: 3)),
+            ('security', 2, _SecurityTile(data: data)),
+          ]),
         ],
       );
     }
+    final lower = _visible([
+      ('cashflow', 2, _CashflowTile(data: data)),
+      ('due', 1, _DueTile(data: data)),
+      ('budgets', 1, _BudgetsTile(data: data)),
+      ('recent', 2, _RecentTile(data: data, limit: 4)),
+      ('emergency', 1, _EmergencyTile(data: data)),
+      ('goal', 1, _GoalTile(data: data)),
+      ('security', 2, _SecurityTile(data: data)),
+    ]);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1196,26 +1239,21 @@ class _CockpitLayout extends StatelessWidget {
           columns: 5,
           children: [
             (2, _FreeTile(data: data)),
-            (1, _NetWorthTile(data: data, chartHeight: 46)),
-            (1, _SavingsTile(data: data)),
-            (1, _ReviewTile(data: data)),
+            ..._visible([
+              ('netWorth', 1, _NetWorthTile(data: data, chartHeight: 46)),
+              ('savings', 1, _SavingsTile(data: data)),
+              ('review', 1, _ReviewTile(data: data)),
+            ]),
           ],
         ),
-        const SizedBox(height: 14),
-        const QuickEntryField(),
-        const SizedBox(height: 14),
-        _Grid(
-          columns: 4,
-          children: [
-            (2, _CashflowTile(data: data)),
-            (1, _DueTile(data: data)),
-            (1, _BudgetsTile(data: data)),
-            (2, _RecentTile(data: data, limit: 4)),
-            (1, _EmergencyTile(data: data)),
-            (1, _GoalTile(data: data)),
-            (2, _SecurityTile(data: data)),
-          ],
-        ),
+        if (!hidden.contains('quickEntry')) ...[
+          const SizedBox(height: 14),
+          const QuickEntryField(),
+        ],
+        if (lower.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          _Grid(columns: 4, children: lower),
+        ],
       ],
     );
   }

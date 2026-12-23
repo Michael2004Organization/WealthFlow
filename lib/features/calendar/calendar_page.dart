@@ -227,174 +227,183 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
       );
     }
 
-    return ListView(
-      padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 600 ? 16 : 24),
-      children: [
-        Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    IconButton(
-                      tooltip: 'Vormonat',
-                      onPressed: () => _shift(-1),
-                      icon: const Icon(Icons.chevron_left_rounded),
-                    ),
-                    Expanded(
-                      child: Text(
-                        '${monthNames[_month.month - 1]} ${_month.year}',
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.titleLarge,
+    return MonthSwipe(
+      onPrevious: () => _shift(-1),
+      onNext: () => _shift(1),
+      child: ListView(
+        padding: EdgeInsets.all(
+          MediaQuery.sizeOf(context).width < 600 ? 16 : 24,
+        ),
+        children: [
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'Vormonat',
+                        onPressed: () => _shift(-1),
+                        icon: const Icon(Icons.chevron_left_rounded),
                       ),
-                    ),
-                    IconButton(
-                      tooltip: 'Nächster Monat',
-                      onPressed: () => _shift(1),
-                      icon: const Icon(Icons.chevron_right_rounded),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            for (final name in const [
-                              'Mo',
-                              'Di',
-                              'Mi',
-                              'Do',
-                              'Fr',
-                              'Sa',
-                              'So',
-                            ])
-                              Expanded(
-                                child: Center(
-                                  child: Text(
-                                    name,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: colors.muted,
+                      Expanded(
+                        child: Text(
+                          '${monthNames[_month.month - 1]} ${_month.year}',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Nächster Monat',
+                        onPressed: () => _shift(1),
+                        icon: const Icon(Icons.chevron_right_rounded),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Column(
+                        children: [
+                          Row(
+                            children: [
+                              for (final name in const [
+                                'Mo',
+                                'Di',
+                                'Mi',
+                                'Do',
+                                'Fr',
+                                'Sa',
+                                'So',
+                              ])
+                                Expanded(
+                                  child: Center(
+                                    child: Text(
+                                      name,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: colors.muted,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        GridView.count(
-                          crossAxisCount: 7,
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          childAspectRatio: .82,
-                          children: [
-                            for (var i = 1; i < firstWeekday; i++)
-                              const SizedBox.shrink(),
-                            for (var day = 1; day <= dayCount; day++)
-                              dayCell(day),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 14,
-                          runSpacing: 4,
-                          alignment: WrapAlignment.center,
-                          children: [
-                            for (final (label, color) in [
-                              ('Einnahme', colors.income),
-                              ('Ausgabe', colors.expense),
-                              ('Geplant', colors.warning),
-                              ('Dividende', colors.neutral),
-                            ])
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    width: 8,
-                                    height: 8,
-                                    decoration: BoxDecoration(
-                                      color: color,
-                                      shape: BoxShape.circle,
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          GridView.count(
+                            crossAxisCount: 7,
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            childAspectRatio: .82,
+                            children: [
+                              for (var i = 1; i < firstWeekday; i++)
+                                const SizedBox.shrink(),
+                              for (var day = 1; day <= dayCount; day++)
+                                dayCell(day),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 14,
+                            runSpacing: 4,
+                            alignment: WrapAlignment.center,
+                            children: [
+                              for (final (label, color) in [
+                                ('Einnahme', colors.income),
+                                ('Ausgabe', colors.expense),
+                                ('Geplant', colors.warning),
+                                ('Dividende', colors.neutral),
+                              ])
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: 8,
+                                      height: 8,
+                                      decoration: BoxDecoration(
+                                        color: color,
+                                        shape: BoxShape.circle,
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    label,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: colors.muted,
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      label,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: colors.muted,
+                                      ),
                                     ),
-                                  ),
-                                ],
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                if (_selectedDay != null)
-                  Text(
-                    '$_selectedDay. ${monthNames[_month.month - 1]}',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                const SizedBox(height: 8),
-                if (_selectedDay != null && selected.isEmpty)
-                  const InlineEmpty(
-                    text: 'An diesem Tag ist nichts gebucht oder geplant.',
-                    icon: Icons.event_available_outlined,
-                  ),
-                for (final item in selected)
-                  Card(
-                    child: ListTile(
-                      onTap:
-                          item.entry == null ||
-                              item.entry!.sourceType == 'vehicle'
-                          ? null
-                          : () => showEntryEditor(
-                              context,
-                              ref,
-                              entry: item.entry,
-                            ),
-                      leading: Icon(
-                        switch (item.kind) {
-                          CalendarItemKind.planned =>
-                            Icons.event_repeat_rounded,
-                          CalendarItemKind.dividend =>
-                            Icons.trending_up_rounded,
-                          _ =>
-                            CategoryStyle.icon(item.category) ??
-                                (item.kind == CalendarItemKind.income
-                                    ? Icons.south_west_rounded
-                                    : Icons.north_east_rounded),
-                        },
-                        color: item.kind == CalendarItemKind.planned
-                            ? colors.warning
-                            : item.kind == CalendarItemKind.dividend
-                            ? colors.neutral
-                            : CategoryStyle.color(context, item.category),
+                                  ],
+                                ),
+                            ],
+                          ),
+                        ],
                       ),
-                      title: Text(item.title),
-                      subtitle: Text(switch (item.kind) {
-                        CalendarItemKind.planned => 'Dauerauftrag, geplant',
-                        CalendarItemKind.dividend => 'Dividende',
-                        _ => item.category,
-                      }),
-                      trailing: AmountText(item.amount, income: item.isIncome),
                     ),
                   ),
-              ],
+                  const SizedBox(height: 16),
+                  if (_selectedDay != null)
+                    Text(
+                      '$_selectedDay. ${monthNames[_month.month - 1]}',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  const SizedBox(height: 8),
+                  if (_selectedDay != null && selected.isEmpty)
+                    const InlineEmpty(
+                      text: 'An diesem Tag ist nichts gebucht oder geplant.',
+                      icon: Icons.event_available_outlined,
+                    ),
+                  for (final item in selected)
+                    Card(
+                      child: ListTile(
+                        onTap:
+                            item.entry == null ||
+                                item.entry!.sourceType == 'vehicle'
+                            ? null
+                            : () => showEntryEditor(
+                                context,
+                                ref,
+                                entry: item.entry,
+                              ),
+                        leading: Icon(
+                          switch (item.kind) {
+                            CalendarItemKind.planned =>
+                              Icons.event_repeat_rounded,
+                            CalendarItemKind.dividend =>
+                              Icons.trending_up_rounded,
+                            _ =>
+                              CategoryStyle.icon(item.category) ??
+                                  (item.kind == CalendarItemKind.income
+                                      ? Icons.south_west_rounded
+                                      : Icons.north_east_rounded),
+                          },
+                          color: item.kind == CalendarItemKind.planned
+                              ? colors.warning
+                              : item.kind == CalendarItemKind.dividend
+                              ? colors.neutral
+                              : CategoryStyle.color(context, item.category),
+                        ),
+                        title: Text(item.title),
+                        subtitle: Text(switch (item.kind) {
+                          CalendarItemKind.planned => 'Dauerauftrag, geplant',
+                          CalendarItemKind.dividend => 'Dividende',
+                          _ => item.category,
+                        }),
+                        trailing: AmountText(
+                          item.amount,
+                          income: item.isIncome,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
