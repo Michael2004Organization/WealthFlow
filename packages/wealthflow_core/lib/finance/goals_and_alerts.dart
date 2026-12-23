@@ -64,11 +64,13 @@ class PossibleDuplicate extends BookingAlert {
 ///   [minExtra] euros above their average of the three months before;
 /// * two bookings with the same amount, direction and merchant (or
 ///   description) within three days, in the last 30 days. Series and
-///   transfers are left out, they repeat on purpose.
+///   transfers are left out, they repeat on purpose, and so are amounts
+///   under [minDuplicate] euros: two coffees at the same price are normal.
 List<BookingAlert> bookingAlerts(
   Iterable<LedgerEntry> entries,
   DateTime today, {
   double minExtra = 50,
+  double minDuplicate = 20,
 }) {
   final list = [
     for (final entry in entries)
@@ -121,7 +123,8 @@ List<BookingAlert> bookingAlerts(
       final b = recent[j];
       if (b.bookingDate.difference(a.bookingDate).inDays > 3) break;
       if (paired.contains(a.id) || paired.contains(b.id)) continue;
-      if (a.amount == b.amount &&
+      if (a.amount >= minDuplicate &&
+          a.amount == b.amount &&
           a.isIncome == b.isIncome &&
           who(a).isNotEmpty &&
           who(a) == who(b)) {

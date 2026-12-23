@@ -92,4 +92,12 @@ void main() {
       {'a', 'b'},
     );
   });
+
+  test('kleine gleiche Beträge sind keine Doppelbuchung', () {
+    final alerts = bookingAlerts([
+      _entry('k1', DateTime(2026, 12, 10), 3.2, merchant: 'Bäcker'),
+      _entry('k2', DateTime(2026, 12, 11), 3.2, merchant: 'Bäcker'),
+    ], DateTime(2026, 12, 20));
+    expect(alerts.whereType<PossibleDuplicate>(), isEmpty);
+  });
 }

@@ -806,6 +806,9 @@ class InlineEmpty extends StatelessWidget {
 }
 
 /// Reveals a chart from left to right the first time it is shown.
+///
+/// Only paints less while it runs; the layout keeps the chart's full size,
+/// so nothing around it moves.
 class ChartReveal extends StatelessWidget {
   const ChartReveal({required this.child, super.key});
 
@@ -817,14 +820,22 @@ class ChartReveal extends StatelessWidget {
     duration: const Duration(milliseconds: 700),
     curve: Curves.easeOutCubic,
     child: child,
-    builder: (context, value, child) => ClipRect(
-      child: Align(
-        alignment: Alignment.centerLeft,
-        widthFactor: value,
-        child: child,
-      ),
-    ),
+    builder: (context, value, child) =>
+        ClipRect(clipper: _RevealClipper(value), child: child),
   );
+}
+
+class _RevealClipper extends CustomClipper<Rect> {
+  _RevealClipper(this.share);
+
+  final double share;
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTWH(0, -8, size.width * share, size.height + 16);
+
+  @override
+  bool shouldReclip(_RevealClipper old) => old.share != share;
 }
 
 /// A soft fade from [color] to transparent for the area under a line.

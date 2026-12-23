@@ -39,6 +39,7 @@ class DashboardPage extends ConsumerStatefulWidget {
 }
 
 class _DashboardPageState extends ConsumerState<DashboardPage> {
+  final _seenAlerts = <String>{};
   static const _defaultCardOrder = [
     'portfolio',
     'dividends',
@@ -701,19 +702,23 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     ]..sort((a, b) => a.date.compareTo(b.date));
 
     final review = <CockpitReview>[
+      // Opening a hint marks it as seen, so a legitimate double payment
+      // or a known one-off does not stay on the list all month.
       for (final alert in bookingAlerts(entries, now))
-        switch (alert) {
-          CategoryAboveAverage(:final category, :final increase) =>
-            CockpitReview(
-              '$category: ${(increase * 100).round()} % über dem Schnitt',
-              (ref) => selectShellDestination(ref, ShellPage.household),
+        if (!_seenAlerts.contains(_alertKey(alert, now)))
+          switch (alert) {
+            CategoryAboveAverage(:final category, :final increase) =>
+              CockpitReview(
+                '$category: ${(increase * 100).round()} % über dem Schnitt',
+                (ref) => _openAlert(ref, _alertKey(alert, now)),
+              ),
+            PossibleDuplicate(:final first) => CockpitReview(
+              'Doppelt gebucht? '
+              '${first.merchant.isNotEmpty ? first.merchant : first.description} '
+              '${money(first.amount)}',
+              (ref) => _openAlert(ref, _alertKey(alert, now)),
             ),
-          PossibleDuplicate(:final first) => CockpitReview(
-            'Doppelt gebucht? ${first.merchant.isNotEmpty ? first.merchant : first.description} '
-            '${money(first.amount)}',
-            (ref) => selectShellDestination(ref, ShellPage.household),
-          ),
-        },
+          },
       for (final (:account, :day) in ref.watch(accountsRunningLowProvider))
         CockpitReview(
           '${account.label} im Minus ab ${day.date.day}.${day.date.month}.',
@@ -779,6 +784,27 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     );
   }
 
+  static String _alertKey(BookingAlert alert, DateTime now) => switch (alert) {
+    CategoryAboveAverage(:final category) =>
+      'category:$category:${now.year}-${now.month}',
+    PossibleDuplicate(:final first, :final second) =>
+      'duplicate:${first.id}:${second.id}',
+  };
+
+  Future<void> _openAlert(WidgetRef ref, String key) async {
+    selectShellDestination(ref, ShellPage.household);
+    final userId = ref.read(currentUserIdProvider);
+    if (userId == null) return;
+    setState(() => _seenAlerts.add(key));
+    final preferences = await SharedPreferences.getInstance();
+    // Keep the list short: the newest 100 are plenty for 30 days of hints.
+    final list = _seenAlerts.toList();
+    await preferences.setStringList(
+      'dashboard.seenAlerts.$userId',
+      list.sublist(list.length > 100 ? list.length - 100 : 0),
+    );
+  }
+
   Future<void> _loadCardLayout(String userId) async {
     final preferences = await SharedPreferences.getInstance();
     final storedOrder = preferences.getStringList(
@@ -786,6 +812,11 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     );
     if (!mounted || _loadedForUser != userId) return;
     setState(() {
+      _seenAlerts
+        ..clear()
+        ..addAll(
+          preferences.getStringList('dashboard.seenAlerts.$userId') ?? const [],
+        );
       _sortMode =
           preferences.getString('dashboard.sortMode.$userId') ?? 'default';
       if (storedOrder != null) {

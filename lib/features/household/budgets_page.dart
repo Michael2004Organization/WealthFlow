@@ -207,7 +207,14 @@ class _MonthSummary extends StatelessWidget {
     final kept = progress
         .where((item) => item.state != BudgetState.over)
         .length;
-    if (finished && progress.isNotEmpty && kept == progress.length) {
+    final now = DateTime.now();
+    final lastMonth = DateTime(now.year, now.month - 1);
+    // Only for the month that just ended, not when browsing old months.
+    if (finished &&
+        month.year == lastMonth.year &&
+        month.month == lastMonth.month &&
+        progress.isNotEmpty &&
+        kept == progress.length) {
       final userId = progress.first.budget.userId;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (context.mounted) {
