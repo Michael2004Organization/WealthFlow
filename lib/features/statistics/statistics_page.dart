@@ -789,6 +789,9 @@ class _CategoryChart extends StatelessWidget {
     }
     final sorted = values.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
+    final shown = sorted
+        .take(7)
+        .fold<double>(0, (sum, item) => sum + item.value);
     return _ChartCard(
       title: 'Ausgabenkategorien',
       details: SizedBox(
@@ -817,8 +820,12 @@ class _CategoryChart extends StatelessWidget {
                   for (var index = 0; index < sorted.take(7).length; index++)
                     PieChartSectionData(
                       value: sorted[index].value,
-                      title:
-                          '${sorted[index].key}\n${money(sorted[index].value)}',
+                      // Small slices stay unlabeled, like the account
+                      // chart; the list below has every amount.
+                      title: sorted[index].value / shown >= .12
+                          ? '${sorted[index].key}\n${_percent(sorted[index].value / shown)}'
+                          : '',
+                      titlePositionPercentageOffset: .55,
                       radius: 64,
                       color: CategoryStyle.color(context, sorted[index].key),
                       titleStyle: const TextStyle(
@@ -1235,3 +1242,5 @@ class _SavingsChart extends StatelessWidget {
     );
   }
 }
+
+String _percent(double share) => '${(share * 100).round()} %';

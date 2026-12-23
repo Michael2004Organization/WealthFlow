@@ -154,6 +154,43 @@ class _DividendsPageState extends ConsumerState<DividendsPage> {
           (sum, payment) => sum + payment.tax.net,
         );
         final current = DateTime.now();
+        final today = DateTime(current.year, current.month, current.day);
+        // Payments from today on, across the turn of the year.
+        List<ProjectedDividend> projectYear(int year) {
+          final held = accountItems
+              .where(
+                (item) =>
+                    wasHeldDuringYear(item, purchases, sales, year) &&
+                    (item.annualDividend > 0 ||
+                        schedules.any((row) => row.investmentId == item.id)) &&
+                    (selectedId == _allDividendInvestments ||
+                        item.id == selectedId),
+              )
+              .toList();
+          if (year == _selectedYear) return projection;
+          return buildDividendProjection(
+            held,
+            schedules,
+            taxAllowance,
+            year,
+            purchases,
+            sales,
+            {for (final account in accounts) account.id: account.currency},
+            includePhysicalAssets:
+                preference?.includePhysicalAssetsInTaxAllowance ?? false,
+            converter: ref.watch(currencyConverterProvider),
+          );
+        }
+
+        final upcoming = [
+          for (final year in [current.year, current.year + 1])
+            ...projectYear(
+              year,
+            ).where((payment) => !payment.date.isBefore(today)),
+        ]..sort((a, b) => a.date.compareTo(b.date));
+        final past = [
+          ...projection.where((payment) => payment.date.isBefore(today)),
+        ]..sort((a, b) => b.date.compareTo(a.date));
         return SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Center(
@@ -287,6 +324,14 @@ class _DividendsPageState extends ConsumerState<DividendsPage> {
                       taxYear: taxYear,
                       taxToYearEnd:
                           _projectTaxToYearEnd || _selectedYear != current.year,
+                      upcoming: upcoming,
+                      onNextTap: () => _showPaymentOverview(
+                        context,
+                        upcoming: upcoming,
+                        past: past,
+                        year: _selectedYear,
+                        baseCurrency: baseCurrency,
+                      ),
                       cost: visibleItems.fold<double>(
                         0,
                         (sum, item) =>
@@ -424,6 +469,101 @@ class _CompactTaxMetric extends StatelessWidget {
         ],
       ),
     ],
+  );
+}
+
+String _paymentDay(ProjectedDividend payment) {
+  final date = payment.paymentDateKnown
+      ? DateFormat('d. MMM', 'de_DE').format(payment.date)
+      : monthNames[payment.month - 1];
+  return payment.date.year == DateTime.now().year
+      ? date
+      : '$date ${payment.date.year}';
+}
+
+/// All payments: upcoming ones first, then the past ones of [year].
+Future<void> _showPaymentOverview(
+  BuildContext context, {
+  required List<ProjectedDividend> upcoming,
+  required List<ProjectedDividend> past,
+  required int year,
+  required String baseCurrency,
+}) {
+  Widget section(String title, List<ProjectedDividend> rows, bool done) =>
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
+            child: Eyebrow(title),
+          ),
+          if (rows.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(8),
+              child: Text('Keine Zahlungen.'),
+            ),
+          for (final payment in rows)
+            Builder(
+              builder: (context) {
+                final colors = WealthColors.of(context);
+                return ListTile(
+                  dense: true,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  leading: Icon(
+                    done ? Icons.check_circle_rounded : Icons.schedule_rounded,
+                    color: done ? colors.income : colors.muted,
+                  ),
+                  title: Text(
+                    payment.investment.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    payment.paymentDateKnown
+                        ? _paymentDay(payment)
+                        : '${_paymentDay(payment)} · Tag noch offen',
+                  ),
+                  trailing: Text(
+                    money(payment.tax.net, currency: baseCurrency),
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: done ? colors.income : null,
+                    ),
+                  ),
+                );
+              },
+            ),
+        ],
+      );
+  final soon = upcoming.take(24).toList();
+  return showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Dividendenzahlungen'),
+      content: SizedBox(
+        width: (MediaQuery.sizeOf(context).width - 64).clamp(280, 560),
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            section(
+              soon.length < upcoming.length
+                  ? 'Kommend · die nächsten ${soon.length}'
+                  : 'Kommend',
+              soon,
+              false,
+            ),
+            section('Vergangen in $year', past, true),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('Schließen'),
+        ),
+      ],
+    ),
   );
 }
 
@@ -1058,6 +1198,8 @@ class _DividendOverview extends StatelessWidget {
     required this.taxToYearEnd,
     required this.cost,
     required this.onTaxTap,
+    required this.upcoming,
+    required this.onNextTap,
   });
 
   final int year;
@@ -1070,25 +1212,13 @@ class _DividendOverview extends StatelessWidget {
   final double cost;
   final VoidCallback onTaxTap;
 
+  /// Payments from today on, also next year's.
+  final List<ProjectedDividend> upcoming;
+  final VoidCallback onNextTap;
+
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final upcoming =
-        projection.where((payment) => !payment.date.isBefore(today)).toList()
-          ..sort((a, b) => a.date.compareTo(b.date));
     final next = upcoming.firstOrNull;
-    final byMonth = <int, double>{};
-    for (final payment in projection) {
-      byMonth.update(
-        payment.month,
-        (sum) => sum + payment.tax.net,
-        ifAbsent: () => payment.tax.net,
-      );
-    }
-    final best = byMonth.entries.isEmpty
-        ? null
-        : byMonth.entries.reduce((a, b) => b.value > a.value ? b : a);
     final allowance = taxYear.allowance;
     return HeroWithStats(
       hero: HeroTile(
@@ -1113,24 +1243,17 @@ class _DividendOverview extends StatelessWidget {
         ],
       ),
       stats: [
-        if (next != null)
-          StatTile(
-            label: 'Nächste Zahlung',
-            value: money(next.tax.net, currency: baseCurrency),
-            sub:
-                '${next.investment.name} · '
-                '${next.paymentDateKnown ? DateFormat('d. MMM', 'de_DE').format(next.date) : monthNames[next.month - 1]}',
-            tone: BentoTone.sky,
-          )
-        else
-          StatTile(
-            label: 'Stärkster Monat',
-            value: best == null
-                ? '–'
-                : money(best.value, currency: baseCurrency),
-            sub: best == null ? null : monthNames[best.key - 1],
-            tone: BentoTone.sky,
-          ),
+        StatTile(
+          label: 'Nächste Zahlung',
+          value: next == null
+              ? '–'
+              : money(next.tax.net, currency: baseCurrency),
+          sub: next == null
+              ? 'Keine geplant'
+              : '${next.investment.name} · ${_paymentDay(next)}',
+          tone: BentoTone.sky,
+          onTap: onNextTap,
+        ),
         StatTile(
           label: 'Rendite auf Einstand',
           value: cost <= 0
