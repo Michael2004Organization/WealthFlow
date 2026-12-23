@@ -13,6 +13,7 @@ import '../../core/providers.dart';
 import '../search/search_page.dart';
 import 'standing_orders_page.dart';
 import '../../core/category_style.dart';
+import '../../core/widgets/bento.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/save_feedback.dart';
 part 'entry_editor.dart';
@@ -144,34 +145,16 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     if (bookingAccounts.isNotEmpty)
-                      SizedBox(
-                        width: 270,
-                        child: SearchableDropdownButtonFormField<String>(
-                          // The field copies its label once, so rebuild it
-                          // when amounts are hidden or shown.
-                          key: ValueKey((
-                            selectedAccountId,
-                            ref.watch(privacyModeProvider),
-                          )),
-                          initialValue: selectedAccountId,
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Haushaltskonto',
-                            prefixIcon: Icon(Icons.account_balance_rounded),
-                          ),
-                          items: bookingAccounts
-                              .map(
-                                (account) => DropdownMenuItem(
-                                  value: account.id,
-                                  child: Text(
-                                    '${account.label} · ${money(balanceAtMonthEnd(account))}',
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: _selectAccount,
-                        ),
+                      FilterPill<String>(
+                        label: 'Konto',
+                        icon: Icons.account_balance_rounded,
+                        value: selectedAccountId ?? bookingAccounts.first.id,
+                        options: {
+                          for (final account in bookingAccounts)
+                            account.id:
+                                '${account.label} · ${money(balanceAtMonthEnd(account))}',
+                        },
+                        onSelected: _selectAccount,
                       ),
                     FilledButton.icon(
                       onPressed: newEntry,
@@ -208,23 +191,15 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
                       ),
                     ),
                   ),
-                  SizedBox(
-                    width: phone ? double.infinity : 210,
-                    child: SearchableDropdownButtonFormField<String>(
-                      initialValue: _category,
-                      isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'Kategorie'),
-                      items: ['Alle', ...categories]
-                          .map(
-                            (value) => DropdownMenuItem(
-                              value: value,
-                              child: Text(value),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (value) =>
-                          setState(() => _category = value ?? 'Alle'),
-                    ),
+                  FilterPill<String>(
+                    label: 'Kategorie',
+                    icon: Icons.category_rounded,
+                    value: _category,
+                    options: {
+                      'Alle': 'Alle',
+                      for (final value in categories) value: value,
+                    },
+                    onSelected: (value) => setState(() => _category = value),
                   ),
                 ],
               ),
@@ -267,7 +242,12 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
                     )
                     .fold<double>(0, (sum, entry) => sum + entry.amount);
                 return [
-                  _MonthSummary(income: income, expense: expense, saved: saved),
+                  _MonthSummary(
+                    month: _selectedMonth,
+                    income: income,
+                    expense: expense,
+                    saved: saved,
+                  ),
                   const SizedBox(height: 16),
                   if (entries.isEmpty)
                     SizedBox(
@@ -496,101 +476,127 @@ class _MonthButton extends StatelessWidget {
 
 class _MonthSummary extends StatelessWidget {
   const _MonthSummary({
+    required this.month,
     required this.income,
     required this.expense,
     required this.saved,
   });
 
+  final DateTime month;
   final double income;
   final double expense;
   final double saved;
 
   @override
   Widget build(BuildContext context) {
-    final colors = WealthColors.of(context);
     final balance = income - expense;
     final savingsRate = income <= 0
         ? null
-        : balance.clamp(0, double.infinity) / income * 100;
-    Widget figure(String label, Widget value, {String? tooltip}) {
-      final child = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        : balance.clamp(0, double.infinity) / income;
+    final rateText = savingsRate == null
+        ? '–'
+        : '${(savingsRate * 100).toStringAsFixed(1).replaceAll('.', ',')} %';
+    final rateTooltip = saved > 0
+        ? '${money(saved)} wurden als Sparen/Investieren markiert. '
+              'Umbuchungen senken die Sparquote nicht.'
+        : 'Umbuchungen zwischen eigenen Konten werden nicht als Ausgabe gewertet.';
+    final signed = '${balance < 0 ? '−' : '+'} ${money(balance.abs())}';
+    // Phones keep the list close: the figures sit inside the main tile.
+    if (MediaQuery.sizeOf(context).width < 600) {
+      Widget figure(String label, String value) => Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            HeroNote(label),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+      return HeroTile(
+        label: 'Saldo ${monthLabel(month)}',
+        value: signed,
         children: [
-          Text(label, style: TextStyle(fontSize: 12, color: colors.muted)),
-          const SizedBox(height: 4),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: value,
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              figure('Einnahmen', money(income)),
+              figure('Ausgaben', money(expense)),
+              Tooltip(
+                message: rateTooltip,
+                child: SizedBox(
+                  width: 82,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const HeroNote('Sparquote'),
+                      Text(
+                        rateText,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       );
-      return tooltip == null ? child : Tooltip(message: tooltip, child: child);
     }
-
-    const valueStyle = TextStyle(fontSize: 16, fontWeight: FontWeight.w800);
-    final figures = [
-      figure('Einnahmen', AmountText(income, income: true, style: valueStyle)),
-      figure('Ausgaben', AmountText(expense, income: false, style: valueStyle)),
-      figure(
-        'Saldo',
-        AmountText(balance.abs(), income: balance >= 0, style: valueStyle),
+    return HeroWithStats(
+      hero: HeroTile(
+        label: 'Saldo ${monthLabel(month)}',
+        value: signed,
+        children: [
+          HeroNote(
+            balance >= 0
+                ? 'Mehr eingenommen als ausgegeben'
+                : 'Mehr ausgegeben als eingenommen',
+          ),
+        ],
       ),
-      figure(
-        'Sparquote',
-        Text(
-          savingsRate == null
-              ? '–'
-              : '${savingsRate.toStringAsFixed(1).replaceAll('.', ',')} %',
-          style: valueStyle,
+      stats: [
+        StatTile(
+          label: 'Einnahmen',
+          value: money(income),
+          sub: 'ohne Umbuchungen',
+          tone: BentoTone.mint,
         ),
-        tooltip: saved > 0
-            ? '${money(saved)} wurden als Sparen/Investieren markiert. '
-                  'Umbuchungen senken die Sparquote nicht.'
-            : 'Umbuchungen zwischen eigenen Konten werden nicht als Ausgabe gewertet.',
-      ),
-    ];
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            if (constraints.maxWidth < 520) {
-              return Column(
-                children: [
-                  Row(
-                    children: [
-                      Expanded(child: figures[0]),
-                      Expanded(child: figures[1]),
-                    ],
-                  ),
-                  Divider(height: 24, color: colors.border),
-                  Row(
-                    children: [
-                      Expanded(child: figures[2]),
-                      Expanded(child: figures[3]),
-                    ],
-                  ),
-                ],
-              );
-            }
-            return Row(
-              children: [
-                for (var index = 0; index < figures.length; index++) ...[
-                  Expanded(child: figures[index]),
-                  if (index < figures.length - 1)
-                    Container(
-                      width: 1,
-                      height: 36,
-                      margin: const EdgeInsets.symmetric(horizontal: 16),
-                      color: colors.border,
-                    ),
-                ],
-              ],
-            );
-          },
+        StatTile(
+          label: 'Ausgaben',
+          value: money(expense),
+          sub: income <= 0
+              ? 'ohne Umbuchungen'
+              : '${(expense / income * 100).round()} % der Einnahmen',
+          tone: BentoTone.peach,
+          progress: income <= 0 ? null : (expense / income).clamp(0.0, 1.0),
         ),
-      ),
+        StatTile(
+          label: 'Sparquote',
+          value: rateText,
+          sub: 'vom Einkommen übrig',
+          tone: BentoTone.sky,
+          progress: savingsRate,
+          tooltip: rateTooltip,
+        ),
+        StatTile(
+          label: 'Gespart',
+          value: money(saved),
+          sub: 'als Sparen markiert',
+        ),
+      ],
     );
   }
 }

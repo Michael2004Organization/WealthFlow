@@ -10,6 +10,7 @@ import 'package:wealthflow_core/finance/currency_conversion.dart';
 import '../../app/app_theme.dart';
 import '../../core/category_style.dart';
 import '../../core/providers.dart';
+import '../../core/widgets/bento.dart';
 import '../../core/widgets/common_widgets.dart';
 
 class StatisticsPage extends ConsumerStatefulWidget {
@@ -130,31 +131,16 @@ class _StatisticsPageState extends ConsumerState<StatisticsPage> {
             children: [
               PageHeader(
                 title: 'Statistik',
-                action: SizedBox(
-                  width: 220,
-                  child: SearchableDropdownButtonFormField<String>(
-                    key: ValueKey(_sortMode),
-                    initialValue: _sortMode,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Reihenfolge',
-                      prefixIcon: Icon(Icons.sort_rounded),
-                    ),
-                    items: const [
-                      DropdownMenuItem(
-                        value: 'default',
-                        child: Text('Standard'),
-                      ),
-                      DropdownMenuItem(value: 'custom', child: Text('Eigene')),
-                      DropdownMenuItem(
-                        value: 'alphabetical',
-                        child: Text('Alphabetisch'),
-                      ),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) _setSortMode(value);
-                    },
-                  ),
+                action: FilterPill<String>(
+                  label: 'Reihenfolge',
+                  icon: Icons.sort_rounded,
+                  value: _sortMode,
+                  options: const {
+                    'default': 'Standard',
+                    'custom': 'Eigene',
+                    'alphabetical': 'Alphabetisch',
+                  },
+                  onSelected: _setSortMode,
                 ),
               ),
               LayoutBuilder(
@@ -230,6 +216,8 @@ class _StatisticsPageState extends ConsumerState<StatisticsPage> {
       return !economicDate.isBefore(range.start) &&
           !economicDate.isAfter(range.end);
     }).toList()..sort((a, b) => b.amount.compareTo(a.amount));
+    // Share of all expenses in the period, for the bars.
+    final topTotal = top.fold<double>(0, (sum, entry) => sum + entry.amount);
     final label = switch (_periodMode) {
       'year' => '${_periodAnchor.year}',
       'custom' =>
@@ -257,22 +245,16 @@ class _StatisticsPageState extends ConsumerState<StatisticsPage> {
               runSpacing: 10,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                SizedBox(
-                  width: 190,
-                  child: SearchableDropdownButtonFormField<String>(
-                    initialValue: _periodMode,
-                    decoration: const InputDecoration(labelText: 'Zeitraum'),
-                    items: const [
-                      DropdownMenuItem(value: 'month', child: Text('Monat')),
-                      DropdownMenuItem(value: 'year', child: Text('Jahr')),
-                      DropdownMenuItem(
-                        value: 'custom',
-                        child: Text('Benutzerdefiniert'),
-                      ),
-                    ],
-                    onChanged: (value) =>
-                        setState(() => _periodMode = value ?? 'month'),
-                  ),
+                FilterPill<String>(
+                  label: 'Zeitraum',
+                  icon: Icons.date_range_rounded,
+                  value: _periodMode,
+                  options: const {
+                    'month': 'Monat',
+                    'year': 'Jahr',
+                    'custom': 'Benutzerdefiniert',
+                  },
+                  onSelected: (value) => setState(() => _periodMode = value),
                 ),
                 if (_periodMode != 'custom')
                   // Kept together so "‹ Dezember 2026 ›" never splits.
@@ -341,7 +323,17 @@ class _StatisticsPageState extends ConsumerState<StatisticsPage> {
                       return ListTile(
                         dense: true,
                         contentPadding: EdgeInsets.zero,
-                        leading: IconTile(label: '${index + 1}', size: 32),
+                        leading: IconTile(
+                          size: 32,
+                          icon:
+                              CategoryStyle.icon(entry.category) ??
+                              Icons.receipt_long_rounded,
+                          background: CategoryStyle.color(
+                            context,
+                            entry.category,
+                          ),
+                          foreground: Colors.white,
+                        ),
                         title: Text(
                           entry.merchant.isEmpty
                               ? entry.description
@@ -349,7 +341,17 @@ class _StatisticsPageState extends ConsumerState<StatisticsPage> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        subtitle: Text(entry.category),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${entry.category} · '
+                              '${(entry.amount / topTotal * 100).round()} %',
+                            ),
+                            const SizedBox(height: 4),
+                            ShareBar(share: entry.amount / topTotal, height: 4),
+                          ],
+                        ),
                         trailing: AmountText(entry.amount, income: false),
                       );
                     },
@@ -628,29 +630,18 @@ class _AccountsChart extends StatelessWidget {
                             style: TextStyle(color: colors.muted),
                           ),
                         )
-                      : PieChart(
-                          PieChartData(
-                            centerSpaceRadius: 52,
-                            sections: [
-                              for (final (index, account) in positive.indexed)
-                                PieChartSectionData(
-                                  value: value(account),
-                                  // Small slices stay unlabeled; the list
-                                  // below the chart has every amount.
-                                  title: value(account) / total >= .12
-                                      ? account.label
-                                      : '',
-                                  radius: 62,
-                                  color:
-                                      colors.chart[index % colors.chart.length],
-                                  titleStyle: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                            ],
-                          ),
+                      : _RingWithLegend(
+                          total: total,
+                          caption: 'im Plus',
+                          slices: [
+                            for (final (index, account) in positive.indexed)
+                              (
+                                label: account.label,
+                                value: value(account),
+                                color:
+                                    colors.chart[index % colors.chart.length],
+                              ),
+                          ],
                         ),
                 ),
                 if (negative.isNotEmpty)
@@ -726,12 +717,14 @@ class _PositionBars extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 3),
               child: Column(
                 children: [
-                  Text(
-                    money(converter.investmentValue(item)),
-                    maxLines: 1,
-                    overflow: TextOverflow.fade,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      money(converter.investmentValue(item)),
+                      maxLines: 1,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 5),
@@ -813,30 +806,126 @@ class _CategoryChart extends StatelessWidget {
       ),
       child: sorted.isEmpty
           ? const InlineEmpty(text: 'Noch keine Ausgaben')
-          : PieChart(
-              PieChartData(
-                centerSpaceRadius: 48,
-                sections: [
-                  for (var index = 0; index < sorted.take(7).length; index++)
-                    PieChartSectionData(
-                      value: sorted[index].value,
-                      // Small slices stay unlabeled, like the account
-                      // chart; the list below has every amount.
-                      title: sorted[index].value / shown >= .12
-                          ? '${sorted[index].key}\n${_percent(sorted[index].value / shown)}'
-                          : '',
-                      titlePositionPercentageOffset: .55,
-                      radius: 64,
-                      color: CategoryStyle.color(context, sorted[index].key),
-                      titleStyle: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
+          : _RingWithLegend(
+              total: shown,
+              caption: 'Top 7',
+              slices: [
+                for (final item in sorted.take(7))
+                  (
+                    label: item.key,
+                    value: item.value,
+                    color: CategoryStyle.color(context, item.key),
+                  ),
+              ],
+            ),
+    );
+  }
+}
+
+/// A ring with the total in its middle and a legend with shares beside it:
+/// labels inside the ring overlap as soon as slices get small.
+class _RingWithLegend extends StatelessWidget {
+  const _RingWithLegend({
+    required this.total,
+    required this.caption,
+    required this.slices,
+  });
+
+  final double total;
+  final String caption;
+  final List<({String label, double value, Color color})> slices;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = WealthColors.of(context);
+    return Row(
+      children: [
+        Expanded(
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              PieChart(
+                PieChartData(
+                  centerSpaceRadius: 46,
+                  sectionsSpace: 2,
+                  sections: [
+                    for (final slice in slices)
+                      PieChartSectionData(
+                        value: slice.value,
+                        title: '',
+                        radius: 22,
+                        color: slice.color,
+                      ),
+                  ],
+                ),
+              ),
+              SizedBox(
+                width: 80,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        money(total),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
-                ],
+                    Text(
+                      caption,
+                      style: TextStyle(fontSize: 11, color: colors.muted),
+                    ),
+                  ],
+                ),
               ),
-            ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        SizedBox(
+          width: 140,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (final slice in slices)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 9,
+                        height: 9,
+                        decoration: BoxDecoration(
+                          color: slice.color,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          slice.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                      Text(
+                        total <= 0 ? '–' : _percent(slice.value / total),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1243,4 +1332,5 @@ class _SavingsChart extends StatelessWidget {
   }
 }
 
-String _percent(double share) => '${(share * 100).round()} %';
+String _percent(double share) =>
+    share > 0 && share < .005 ? '< 1 %' : '${(share * 100).round()} %';
