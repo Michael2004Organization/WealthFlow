@@ -43,8 +43,7 @@ class SavingsGoalsPage extends ConsumerWidget {
               ),
               Expanded(
                 child: goals.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
+                  loading: () => const LoadingPlaceholder(),
                   error: (error, _) => LoadErrorMessage(
                     'Sparziele konnten nicht geladen werden',
                     error: error,

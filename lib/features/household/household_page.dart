@@ -12,6 +12,7 @@ import '../../app/app_theme.dart';
 import '../../core/providers.dart';
 import '../search/search_page.dart';
 import 'standing_orders_page.dart';
+import '../../core/category_style.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/save_feedback.dart';
 part 'entry_editor.dart';
@@ -224,12 +225,7 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
               ),
             const SizedBox(height: 18),
             ...asyncEntries.when<List<Widget>>(
-              loading: () => const [
-                Padding(
-                  padding: EdgeInsets.all(48),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
-              ],
+              loading: () => const [LoadingPlaceholder(blocks: 3)],
               error: (error, _) => [
                 SizedBox(
                   height: 200,
@@ -736,6 +732,8 @@ class _EntryTile extends ConsumerWidget {
     final linked =
         entry.sourceType == 'transfer' || entry.sourceType == 'saving';
     final colors = WealthColors.of(context);
+    final categoryIcon = CategoryStyle.icon(entry.category);
+    final categoryColor = CategoryStyle.color(context, entry.category);
     return ListTile(
       contentPadding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
       onTap: entry.sourceType == 'vehicle'
@@ -748,16 +746,21 @@ class _EntryTile extends ConsumerWidget {
             ? entry.sourceType == 'saving'
                   ? Icons.savings_outlined
                   : Icons.swap_horiz_rounded
-            : positive
-            ? Icons.south_west_rounded
-            : Icons.north_east_rounded,
+            : categoryIcon ??
+                  (positive
+                      ? Icons.south_west_rounded
+                      : Icons.north_east_rounded),
         background: linked
             ? colors.neutralSoft
+            : categoryIcon != null
+            ? categoryColor.withValues(alpha: .16)
             : positive
             ? colors.incomeSoft
             : colors.expenseSoft,
         foreground: linked
             ? colors.neutral
+            : categoryIcon != null
+            ? categoryColor
             : positive
             ? colors.income
             : colors.expense,

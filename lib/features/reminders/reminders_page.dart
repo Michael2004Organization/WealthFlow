@@ -34,8 +34,7 @@ class RemindersPage extends ConsumerWidget {
               ),
               Expanded(
                 child: reminders.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
+                  loading: () => const LoadingPlaceholder(),
                   error: (error, _) => LoadErrorMessage(
                     'Erinnerungen konnten nicht geladen werden',
                     error: error,

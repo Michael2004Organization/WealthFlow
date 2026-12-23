@@ -133,8 +133,7 @@ class _MasterDataPageState extends ConsumerState<MasterDataPage> {
               const PageHeader(title: 'Stammdaten'),
               Expanded(
                 child: data.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
+                  loading: () => const LoadingPlaceholder(),
                   error: (error, _) => LoadErrorMessage(
                     'Stammdaten konnten nicht geladen werden',
                     error: error,

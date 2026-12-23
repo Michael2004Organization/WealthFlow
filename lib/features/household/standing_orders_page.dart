@@ -90,8 +90,7 @@ class StandingOrdersPage extends ConsumerWidget {
               ),
               Expanded(
                 child: orders.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
+                  loading: () => const LoadingPlaceholder(),
                   error: (error, _) => LoadErrorMessage(
                     'Daueraufträge konnten nicht geladen werden',
                     error: error,

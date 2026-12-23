@@ -61,8 +61,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
               ),
               Expanded(
                 child: accounts.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
+                  loading: () => const LoadingPlaceholder(),
                   error: (error, _) => LoadErrorMessage(
                     'Konten konnten nicht geladen werden',
                     error: error,
@@ -556,7 +555,7 @@ class _AccountActivityDialogState extends State<_AccountActivityDialog> {
             const SizedBox(height: 12),
             Expanded(
               child: items.isEmpty
-                  ? const Center(child: Text('Keine passenden Buchungen'))
+                  ? const InlineEmpty(text: 'Keine passenden Buchungen')
                   : ListView.builder(
                       itemCount: items.length,
                       itemBuilder: (context, index) {

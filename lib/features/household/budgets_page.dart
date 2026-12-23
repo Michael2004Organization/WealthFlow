@@ -45,8 +45,7 @@ class _BudgetsPageState extends ConsumerState<BudgetsPage> {
               ),
               Expanded(
                 child: budgets.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
+                  loading: () => const LoadingPlaceholder(),
                   error: (error, _) => LoadErrorMessage(
                     'Budgets konnten nicht geladen werden',
                     error: error,

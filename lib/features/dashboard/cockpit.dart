@@ -7,6 +7,7 @@ import 'package:wealthflow_core/finance/quick_entry.dart';
 
 import '../../app/app_theme.dart';
 import '../../app/design.dart';
+import '../../core/category_style.dart';
 import '../../core/providers.dart';
 import '../../core/security/device_security.dart';
 import '../../core/widgets/common_widgets.dart';
@@ -314,9 +315,15 @@ class _FreeTile extends ConsumerWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(
-              _hidden(ref, money(free.free)),
-              style: _number(context, large ? 52 : 40, color: onHero),
+            // Counts to the new figure when it changes, e.g. after a booking.
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: free.free),
+              duration: const Duration(milliseconds: 600),
+              curve: Curves.easeOutCubic,
+              builder: (context, value, _) => Text(
+                _hidden(ref, money(value)),
+                style: _number(context, large ? 52 : 40, color: onHero),
+              ),
             ),
           ),
           const SizedBox(height: 8),
@@ -976,6 +983,17 @@ class _RecentTile extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(vertical: 7),
               child: Row(
                 children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Icon(
+                      CategoryStyle.icon(entry.category) ??
+                          (entry.isIncome
+                              ? Icons.south_west_rounded
+                              : Icons.north_east_rounded),
+                      size: 18,
+                      color: CategoryStyle.color(context, entry.category),
+                    ),
+                  ),
                   SizedBox(
                     width: 52,
                     child: Text(

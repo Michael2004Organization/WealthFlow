@@ -34,7 +34,7 @@ class SettingsPage extends ConsumerWidget {
       serverConnectionProvider.select((state) => state.isConnected),
     );
     if (preference == null || user == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const LoadingPlaceholder();
     }
     final hasBackupPassword = ref.read(databaseProvider).hasBackupKey(user.id);
     final sessionStore = ref.read(secureSessionStoreProvider);

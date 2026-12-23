@@ -8,6 +8,7 @@ import 'package:wealthflow_core/finance/budget_period.dart';
 import 'package:wealthflow_core/finance/currency_conversion.dart';
 
 import '../../app/app_theme.dart';
+import '../../core/category_style.dart';
 import '../../core/providers.dart';
 import '../../core/widgets/common_widgets.dart';
 
@@ -616,7 +617,7 @@ class _AccountsChart extends StatelessWidget {
         ),
       ),
       child: accounts.isEmpty
-          ? const Center(child: Text('Noch keine Kontodaten'))
+          ? const InlineEmpty(text: 'Noch keine Kontodaten')
           : Column(
               children: [
                 Expanded(
@@ -699,7 +700,7 @@ class _PortfolioChart extends ConsumerWidget {
         ),
       ),
       child: visible.isEmpty
-          ? const Center(child: Text('Noch keine Portfoliodaten'))
+          ? const InlineEmpty(text: 'Noch keine Portfoliodaten')
           : _PositionBars(investments: visible.take(6).toList()),
     );
   }
@@ -808,7 +809,7 @@ class _CategoryChart extends StatelessWidget {
         ),
       ),
       child: sorted.isEmpty
-          ? const Center(child: Text('Noch keine Ausgaben'))
+          ? const InlineEmpty(text: 'Noch keine Ausgaben')
           : PieChart(
               PieChartData(
                 centerSpaceRadius: 48,
@@ -819,9 +820,7 @@ class _CategoryChart extends StatelessWidget {
                       title:
                           '${sorted[index].key}\n${money(sorted[index].value)}',
                       radius: 64,
-                      color: WealthColors.of(
-                        context,
-                      ).chart[index % WealthColors.of(context).chart.length],
+                      color: CategoryStyle.color(context, sorted[index].key),
                       titleStyle: const TextStyle(
                         color: Colors.white,
                         fontSize: 11,
@@ -1129,7 +1128,7 @@ class _VehicleCostChart extends StatelessWidget {
     return _ChartCard(
       title: 'Fahrzeugkosten',
       child: sorted.isEmpty
-          ? const Center(child: Text('Noch keine Fahrzeugkosten'))
+          ? const InlineEmpty(text: 'Noch keine Fahrzeugkosten')
           : ListView.separated(
               itemCount: sorted.length,
               separatorBuilder: (_, _) => const SizedBox(height: 12),

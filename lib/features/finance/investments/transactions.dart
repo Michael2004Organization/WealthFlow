@@ -343,7 +343,7 @@ Future<void> _showPortfolioActivity(
                 child: TabBarView(
                   children: [
                     sales.isEmpty
-                        ? const Center(child: Text('Noch keine Verkäufe.'))
+                        ? const InlineEmpty(text: 'Noch keine Verkäufe.')
                         : ListView.separated(
                             itemCount: sales.length,
                             separatorBuilder: (_, _) =>
@@ -409,7 +409,7 @@ Future<void> _showPortfolioActivity(
                             },
                           ),
                     auditLogs.isEmpty
-                        ? const Center(child: Text('Noch keine Löschvorgänge.'))
+                        ? const InlineEmpty(text: 'Noch keine Löschvorgänge.')
                         : ListView.separated(
                             itemCount: auditLogs.length,
                             separatorBuilder: (_, _) =>

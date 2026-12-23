@@ -38,8 +38,7 @@ class VehiclesPage extends ConsumerWidget {
               ),
               Expanded(
                 child: vehicles.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
+                  loading: () => const LoadingPlaceholder(),
                   error: (error, _) => LoadErrorMessage(
                     'Fahrzeuge konnten nicht geladen werden',
                     error: error,

@@ -43,7 +43,7 @@ class _DividendsPageState extends ConsumerState<DividendsPage> {
   Widget build(BuildContext context) {
     final investments = ref.watch(investmentsProvider);
     return investments.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const LoadingPlaceholder(),
       error: (error, _) => Center(
         child: Text('Dividenden konnten nicht geladen werden: $error'),
       ),

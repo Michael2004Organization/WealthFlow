@@ -277,8 +277,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
               const SizedBox(height: 18),
               Expanded(
                 child: asyncItems.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
+                  loading: () => const LoadingPlaceholder(),
                   error: (error, _) => LoadErrorMessage(
                     'Portfolio konnte nicht geladen werden',
                     error: error,

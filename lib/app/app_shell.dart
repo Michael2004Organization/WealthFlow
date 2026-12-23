@@ -77,7 +77,7 @@ class AppShell extends ConsumerWidget {
         autofocus: true,
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final content = IndexedStack(index: selected, children: pages);
+            final content = _FadeIndexedStack(index: selected, children: pages);
             if (constraints.maxWidth < desktopBreakpoint) {
               return Scaffold(
                 body: SafeArea(bottom: false, child: content),
@@ -492,4 +492,43 @@ void _rebuildAll() {
   }
 
   WidgetsBinding.instance.rootElement?.visitChildren(mark);
+}
+
+/// An [IndexedStack] that fades the newly selected page in, so switching
+/// sections feels smooth while every page keeps its state.
+class _FadeIndexedStack extends StatefulWidget {
+  const _FadeIndexedStack({required this.index, required this.children});
+
+  final int index;
+  final List<Widget> children;
+
+  @override
+  State<_FadeIndexedStack> createState() => _FadeIndexedStackState();
+}
+
+class _FadeIndexedStackState extends State<_FadeIndexedStack>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _fade = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 180),
+    value: 1,
+  );
+
+  @override
+  void didUpdateWidget(_FadeIndexedStack oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index != widget.index) _fade.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _fade.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: CurvedAnimation(parent: _fade, curve: Curves.easeOut),
+    child: IndexedStack(index: widget.index, children: widget.children),
+  );
 }

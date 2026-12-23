@@ -80,7 +80,7 @@ class _UsersAdmin extends ConsumerWidget {
     final users = ref.watch(usersProvider);
     final currentId = ref.watch(currentUserIdProvider);
     return users.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const LoadingPlaceholder(),
       error: (error, _) => Center(child: Text('$error')),
       data: (items) => ListView(
         padding: const EdgeInsets.all(24),
@@ -204,7 +204,7 @@ class _StocksAdminState extends ConsumerState<_StocksAdmin> {
           const SizedBox(height: 12),
           Expanded(
             child: stocks.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => const LoadingPlaceholder(),
               error: (error, _) => Center(child: Text('$error')),
               data: (items) {
                 final filtered = items.where((item) {

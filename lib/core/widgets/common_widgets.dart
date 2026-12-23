@@ -716,3 +716,90 @@ String germanNumber(num value, [int decimals = 2]) => NumberFormat(
   decimals == 0 ? '#,##0' : '#,##0.${'0' * decimals}',
   'de_DE',
 ).format(value);
+
+/// Grey blocks in the shape of the page's cards, shown while data loads.
+///
+/// Calmer than a spinner, and the page does not jump once the data is there.
+class LoadingPlaceholder extends StatefulWidget {
+  const LoadingPlaceholder({this.blocks = 4, super.key});
+
+  final int blocks;
+
+  @override
+  State<LoadingPlaceholder> createState() => _LoadingPlaceholderState();
+}
+
+class _LoadingPlaceholderState extends State<LoadingPlaceholder>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+    lowerBound: .45,
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = WealthColors.of(context).neutralSoft;
+    Widget block(double height) => Container(
+      height: height,
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+      ),
+    );
+    return Semantics(
+      label: 'Wird geladen',
+      child: FadeTransition(
+        opacity: _pulse,
+        child: ListView(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          children: [
+            block(96),
+            for (var i = 1; i < widget.blocks; i++) block(64),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A small "nothing here yet" note inside a card or chart.
+class InlineEmpty extends StatelessWidget {
+  const InlineEmpty({required this.text, this.icon, super.key});
+
+  final String text;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = WealthColors.of(context).muted;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon ?? Icons.inbox_outlined, color: muted, size: 28),
+            const SizedBox(height: 8),
+            Text(
+              text,
+              textAlign: TextAlign.center,
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: muted),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
