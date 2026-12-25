@@ -6,7 +6,7 @@
     "background_color": "#0E6E66",
     "theme_color": "#0E6E66",
     "description": "WealthFlow – Haushaltsbuch, Konten, Depot und Dividenden an einem Ort.",
-    "orientation": "portrait-primary",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {
