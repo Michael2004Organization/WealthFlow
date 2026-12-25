@@ -92,7 +92,10 @@ class _StatisticsPageState extends ConsumerState<StatisticsPage> {
         key: 'categories',
         title: 'Ausgabenkategorien',
         height: 430,
-        child: _CategoryChart(entries: entries),
+        child: _CategoryChart(
+          entries: _expensesInPeriod(entries),
+          period: _periodLabel,
+        ),
       ),
       (
         key: 'cashflow',
@@ -188,22 +191,38 @@ class _StatisticsPageState extends ConsumerState<StatisticsPage> {
     );
   }
 
-  Widget _buildTopExpenses(BuildContext context, List<LedgerEntry> entries) {
-    final range = switch (_periodMode) {
-      'year' => DateTimeRange(
-        start: DateTime(_periodAnchor.year),
-        end: DateTime(_periodAnchor.year, 12, 31, 23, 59, 59),
-      ),
-      'custom' => _customPeriod,
-      _ => DateTimeRange(
-        start: DateTime(_periodAnchor.year, _periodAnchor.month),
-        end: DateTime(
-          _periodAnchor.year,
-          _periodAnchor.month + 1,
-        ).subtract(const Duration(milliseconds: 1)),
-      ),
+  /// The period chosen at "Top-Ausgaben", shared with the category chart.
+  DateTimeRange get _periodRange => switch (_periodMode) {
+    'year' => DateTimeRange(
+      start: DateTime(_periodAnchor.year),
+      end: DateTime(_periodAnchor.year, 12, 31, 23, 59, 59),
+    ),
+    'custom' => _customPeriod,
+    _ => DateTimeRange(
+      start: DateTime(_periodAnchor.year, _periodAnchor.month),
+      end: DateTime(
+        _periodAnchor.year,
+        _periodAnchor.month + 1,
+      ).subtract(const Duration(milliseconds: 1)),
+    ),
+  };
+
+  String get _periodLabel {
+    final range = _periodRange;
+    return switch (_periodMode) {
+      'year' => '${_periodAnchor.year}',
+      'custom' =>
+        '${DateFormat('dd.MM.yyyy').format(range.start)} – '
+            '${DateFormat('dd.MM.yyyy').format(range.end)}',
+      _ => '${monthNames[_periodAnchor.month - 1]} ${_periodAnchor.year}',
     };
-    final top = entries.where((entry) {
+  }
+
+  /// Real spending in the chosen period, by its economic month: no income,
+  /// transfers between own accounts or savings.
+  List<LedgerEntry> _expensesInPeriod(List<LedgerEntry> entries) {
+    final range = _periodRange;
+    return entries.where((entry) {
       if (entry.isIncome ||
           entry.sourceType == 'transfer' ||
           entry.sourceType == 'saving') {
@@ -216,17 +235,13 @@ class _StatisticsPageState extends ConsumerState<StatisticsPage> {
       return !economicDate.isBefore(range.start) &&
           !economicDate.isAfter(range.end);
     }).toList()..sort((a, b) => b.amount.compareTo(a.amount));
+  }
+
+  Widget _buildTopExpenses(BuildContext context, List<LedgerEntry> entries) {
+    final top = _expensesInPeriod(entries);
+    final label = _periodLabel;
     // Share of all expenses in the period, for the bars.
     final topTotal = top.fold<double>(0, (sum, entry) => sum + entry.amount);
-    final label = switch (_periodMode) {
-      'year' => '${_periodAnchor.year}',
-      'custom' =>
-        '${DateFormat('dd.MM.yyyy').format(range.start)} – '
-            '${DateFormat('dd.MM.yyyy').format(range.end)}',
-      _ =>
-        '${monthNames[_periodAnchor.month - 1]} '
-            '${_periodAnchor.year}',
-    };
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -768,12 +783,15 @@ class _PositionBars extends ConsumerWidget {
 }
 
 class _CategoryChart extends StatelessWidget {
-  const _CategoryChart({required this.entries});
+  const _CategoryChart({required this.entries, required this.period});
+
+  /// Expenses of the period chosen at "Top-Ausgaben".
   final List<LedgerEntry> entries;
+  final String period;
   @override
   Widget build(BuildContext context) {
     final values = <String, double>{};
-    for (final entry in entries.where((entry) => !entry.isIncome)) {
+    for (final entry in entries) {
       values.update(
         entry.category,
         (value) => value + entry.amount,
@@ -786,7 +804,7 @@ class _CategoryChart extends StatelessWidget {
         .take(7)
         .fold<double>(0, (sum, item) => sum + item.value);
     return _ChartCard(
-      title: 'Ausgabenkategorien',
+      title: 'Ausgabenkategorien · $period',
       details: SizedBox(
         height: 110,
         child: ListView(
@@ -805,10 +823,10 @@ class _CategoryChart extends StatelessWidget {
         ),
       ),
       child: sorted.isEmpty
-          ? const InlineEmpty(text: 'Noch keine Ausgaben')
+          ? const InlineEmpty(text: 'Keine Ausgaben in diesem Zeitraum')
           : _RingWithLegend(
               total: shown,
-              caption: 'Top 7',
+              caption: sorted.length > 7 ? 'Top 7' : 'gesamt',
               slices: [
                 for (final item in sorted.take(7))
                   (
