@@ -58,7 +58,7 @@ Die App gleicht über `/api/sync` ab (ganzer Export, Zusammenführung mit `merge
 ```bash
 flutter analyze
 flutter test
-flutter build web
+flutter build web --no-web-resources-cdn
 ```
 
 ## Release-Builds
@@ -113,7 +113,7 @@ flutter create --platforms=web .
 Release erstellen:
 
 ```bash
-flutter build web --release
+flutter build web --release --no-web-resources-cdn
 ```
 
 Die auszuliefernden Dateien liegen anschließend unter `build/web/`. Für die

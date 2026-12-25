@@ -148,7 +148,7 @@ class _StatisticsPageState extends ConsumerState<StatisticsPage> {
               ),
               LayoutBuilder(
                 builder: (context, constraints) {
-                  final width = constraints.maxWidth < 820
+                  final width = constraints.maxWidth < 700
                       ? constraints.maxWidth
                       : (constraints.maxWidth - 16) / 2;
                   return Wrap(
@@ -1005,49 +1005,37 @@ class _CashflowChartState extends State<_CashflowChart> {
       title: 'Cashflow',
       child: Column(
         children: [
-          Row(
+          // On narrow phones the month picker moves below the legend
+          // instead of overflowing.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              // Legends wrap on narrow phones instead of overflowing.
-              Expanded(
-                child: Wrap(
-                  spacing: 18,
-                  runSpacing: 4,
-                  children: [
-                    _LegendDot(
-                      color: WealthColors.of(context).income,
-                      label: 'Einnahmen',
-                    ),
-                    _LegendDot(
-                      color: WealthColors.of(context).expense,
-                      label: 'Ausgaben',
-                    ),
-                  ],
-                ),
+              Wrap(
+                spacing: 18,
+                runSpacing: 4,
+                children: [
+                  _LegendDot(
+                    color: WealthColors.of(context).income,
+                    label: 'Einnahmen',
+                  ),
+                  _LegendDot(
+                    color: WealthColors.of(context).expense,
+                    label: 'Ausgaben',
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 116,
-                child: SearchableDropdownButtonFormField<int>(
-                  initialValue: _months,
-                  isDense: true,
-                  decoration: const InputDecoration(labelText: 'Monate'),
-                  items: const [6, 12, 24, 36]
-                      .map(
-                        (value) => DropdownMenuItem(
-                          value: value,
-                          child: Text('$value'),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) {
-                    if (value != null) {
-                      setState(() {
-                        _months = value;
-                        _alignToCurrentMonth = true;
-                      });
-                    }
-                  },
-                ),
+              FilterPill<int>(
+                label: 'Monate',
+                icon: Icons.date_range_rounded,
+                value: _months,
+                options: const {6: '6', 12: '12', 24: '24', 36: '36'},
+                onSelected: (value) => setState(() {
+                  _months = value;
+                  _alignToCurrentMonth = true;
+                }),
               ),
             ],
           ),
