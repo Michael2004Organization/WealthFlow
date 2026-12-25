@@ -143,14 +143,38 @@ class _StandingOrderList extends StatelessWidget {
     final colors = WealthColors.of(context);
     return ListView(
       children: [
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            _Total('Ausgaben pro Monat', monthly('expense'), colors.expense),
-            _Total('Einnahmen pro Monat', monthly('income'), colors.income),
-            _Total('Sparen pro Monat', monthly('saving'), colors.neutral),
-          ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final totals = [
+              _Total('Ausgaben pro Monat', monthly('expense'), colors.expense),
+              _Total('Einnahmen pro Monat', monthly('income'), colors.income),
+              _Total('Sparen pro Monat', monthly('saving'), colors.neutral),
+            ];
+            // Side by side when there is room, else full width each, so the
+            // tiles never end up with uneven widths.
+            if (constraints.maxWidth >= 600) {
+              return IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (index, total) in totals.indexed) ...[
+                      if (index > 0) const SizedBox(width: 12),
+                      Expanded(child: total),
+                    ],
+                  ],
+                ),
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (index, total) in totals.indexed) ...[
+                  if (index > 0) const SizedBox(height: 8),
+                  total,
+                ],
+              ],
+            );
+          },
         ),
         const SizedBox(height: 16),
         Card(
@@ -193,26 +217,23 @@ class _Total extends StatelessWidget {
   final Color color;
 
   @override
-  Widget build(BuildContext context) => ConstrainedBox(
-    constraints: const BoxConstraints(minWidth: 180),
-    child: Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Eyebrow(label),
-            const SizedBox(height: 4),
-            Text(
-              money(value),
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w700,
-                color: value == 0 ? null : color,
-              ),
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Eyebrow(label),
+          const SizedBox(height: 4),
+          Text(
+            money(value),
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w700,
+              color: value == 0 ? null : color,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     ),
   );

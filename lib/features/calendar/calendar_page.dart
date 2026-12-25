@@ -167,9 +167,17 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
       final isSelected = day == _selectedDay;
       final isToday = isCurrentMonth && day == now.day;
       final kinds = {for (final item in items) item.kind};
-      final spent = items
-          .where((item) => item.kind == CalendarItemKind.expense)
-          .fold<double>(0, (sum, item) => sum + item.amount);
+      // Net of what was actually booked that day; planned orders are only
+      // marked with a dot.
+      final net = items.fold<double>(
+        0,
+        (sum, item) => switch (item.kind) {
+          CalendarItemKind.income ||
+          CalendarItemKind.dividend => sum + item.amount,
+          CalendarItemKind.expense => sum - item.amount,
+          CalendarItemKind.planned => sum,
+        },
+      );
       return InkWell(
         borderRadius: BorderRadius.circular(AppTheme.radiusControl),
         onTap: () => setState(() => _selectedDay = day),
@@ -213,12 +221,18 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
                       ),
                 ],
               ),
-              if (spent > 0)
+              if (net.round() != 0)
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    hideAmounts ? '•••' : germanNumber(spent, 0),
-                    style: TextStyle(fontSize: 11, color: colors.muted),
+                    hideAmounts
+                        ? '•••'
+                        : '${net > 0 ? '+' : '−'}${germanNumber(net.abs(), 0)}',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: net > 0 ? colors.income : colors.expense,
+                    ),
                   ),
                 ),
             ],
